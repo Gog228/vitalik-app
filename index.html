@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru" data-type="software"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="page-type" content="software"><meta name="site-kind" content="software">
+<title>Виталик · Мой день</title><meta name="theme-color" content="#141416">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#faf8f4;background:#141416;font:16px/1.45 system-ui,sans-serif;--a:#ff9258;--line:#343437;color-scheme:dark}
+main{width:min(100%,760px);margin:auto;padding:28px 20px 125px}
+header,form,.row,nav{display:flex;align-items:center;gap:10px}header,.row{justify-content:space-between}
+header{margin-bottom:26px;font-weight:650}small,p,time{color:#bcbac0;font-size:14px}time{font-variant-numeric:tabular-nums}
+h1{font-size:clamp(32px,5vw,46px);letter-spacing:-.04em;margin:0}h2{font-size:19px;margin:26px 0 12px}
+button,input{font:inherit;color:inherit;min-height:46px;border:0;border-radius:12px;padding:10px 14px;background:#28282c}
+button{cursor:pointer;transition:background .18s,transform .18s;text-align:left}button:hover{background:#39393e;transform:translateY(-2px)}button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--a);outline-offset:2px}input{flex:1;min-width:0;background:#101012;border:1px solid var(--line)}
+.primary{background:var(--a);color:#28180d;font-weight:650}.primary:hover{background:#ffad7d}
+nav{position:fixed;bottom:0;left:0;right:0;background:#19191cf7;border-top:1px solid var(--line);padding:10px 8px max(12px,env(safe-area-inset-bottom));gap:2px;z-index:2}
+nav button{flex:1;text-align:center;padding:6px 0;background:none;color:#b9b8bf;font-size:12px}nav b{display:block;font:22px system-ui}
+nav [aria-current=true],.accent{color:var(--a)}.hero{background:radial-gradient(ellipse at 86% 60%,#4b281e,transparent 58%),#211d1c;position:relative;overflow:hidden;padding:24px;border-radius:21px;border:1px solid #493328;isolation:isolate}
+.hero p{margin:4px 0 24px}.core{position:absolute;right:-12px;top:50%;width:42%;max-width:230px;aspect-ratio:1;transform:translateY(-50%) rotate(-32deg);z-index:-1}
+.core i{position:absolute;inset:0 27%;border:1.6px solid #ff965b;border-radius:100%;transform:rotate(var(--r));animation:pulse 3s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:rotate(calc(var(--r) + 12deg)) scale(.86)}}@keyframes enter{from{opacity:.4;transform:translateY(5px)}}
+section{animation:enter .22s ease-out}.list{border-block:1px solid var(--line)}.list button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;background:none;border-radius:0;padding:16px 3px;overflow-wrap:anywhere}
+.list button+button{border-top:1px solid var(--line)}.list button:hover{color:var(--a)}.list small{display:block;margin-top:3px}
+#status{color:var(--a);overflow-wrap:anywhere}.row span{overflow-wrap:anywhere}.row{margin:12px 0}.row button{flex-shrink:0}
+@media(min-width:850px){body{padding-left:210px}nav{top:0;right:auto;width:210px;flex-direction:column;border-right:1px solid var(--line);padding:84px 18px;gap:6px}nav button{width:100%;text-align:left;flex:none;padding:12px;font-size:16px}nav b{display:inline-block;width:36px}nav [aria-current=true]{background:#302521}main{padding-top:48px}.hero{padding:36px}}
+@media(max-width:370px){main{padding-inline:13px}.hero{padding:16px}.core{right:-28px}form{flex-wrap:wrap}form input{width:100%}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head>
+<body><main><header><span><span class="accent">◉</span> Виталик</span><time></time></header><div id="view"></div><p id="status" role="status"></p></main><nav aria-label="Разделы"></nav>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+const tg=window.Telegram?.WebApp,view=document.querySelector('#view'),notice=document.querySelector('#status'),nav=document.querySelector('nav');
+tg?.ready();tg?.expand();
+const pages=['Сегодня','Лента','Виталик','Дела','Ещё'],icons=['⌂','▤','◎','✓','•••'];
+let tasks=JSON.parse(localStorage.getItem('v2.tasks')||'[]'),page=0;
+document.querySelector('time').textContent=new Date().toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long'});
+function save(){localStorage.setItem('v2.tasks',JSON.stringify(tasks))}
+function send(data){
+ if(!tg||!tg.platform||tg.platform==='unknown'){notice.textContent='Для связи с ботом открой панель через /app в Telegram.';return}
+ tg.sendData(data)
+}
+function routes(items){
+ const list=document.createElement('div');list.className='list';
+ for(const [name,desc,key] of items){
+ const b=document.createElement('button');b.innerHTML='<span>'+name+'<small>'+desc+'</small></span><span class="accent">↗</span>';
+ b.onclick=()=>send(key);list.append(b)}
+ view.append(list)
+}
+function render(n){
+ page=n;notice.textContent='';nav.replaceChildren();
+ pages.forEach((name,i)=>{const b=document.createElement('button');b.innerHTML='<b aria-hidden="true">'+icons[i]+'</b>'+name;b.setAttribute('aria-current',String(i===n));b.onclick=()=>render(i);nav.append(b)});
+ view.innerHTML='<section data-enter><h1>'+pages[n]+'</h1></section>';
+ if(n===0){
+ view.innerHTML='<section class="hero" data-enter><div class="core" aria-hidden="true">'+Array.from({length:18},(_,i)=>'<i style="--r:'+i*10+'deg"></i>').join('')+'</div><h1>Мой день</h1><p>Дел на устройстве · '+tasks.length+'</p><button class="primary">Открыть сводку</button></section>';
+ view.querySelector('button').onclick=()=>send('today')
+ }
+ if(n===0||n===3){
+ view.insertAdjacentHTML('beforeend','<h2>Планы на день</h2><form><input required maxlength="200" aria-label="Новое дело" placeholder="Что нужно сделать?"><button class="primary">Добавить</button></form><div id="tasks"></div>');
+ view.querySelector('form').onsubmit=e=>{e.preventDefault();const title=view.querySelector('input').value.trim();if(title){tasks.push({id:crypto.randomUUID(),title});save();render(n)}};
+ for(const task of tasks){const row=document.createElement('div');row.className='row';row.innerHTML='<span></span><button>Готово</button>';row.firstChild.textContent=task.title;row.lastChild.onclick=()=>{tasks=tasks.filter(t=>t.id!==task.id);save();render(n)};view.querySelector('#tasks').append(row)}
+ if(tasks.length){const b=document.createElement('button');b.textContent='Передать дела боту';b.onclick=()=>send(JSON.stringify({tasks:tasks.slice(0,4)}));view.append(b)}
+ view.insertAdjacentHTML('beforeend','<p>Черновики хранятся на устройстве. За раз можно отправить до четырёх дел. Повторная отправка не создаёт копий.</p>');
+ }
+ if(n===0||n===1){view.insertAdjacentHTML('beforeend','<h2>Для тебя</h2>');routes([['Личная подборка','Заработок, контент и автоматизация','picks'],['Аниме','Серии из списка подписок','anime'],['Новости','Свежие материалы по темам','news'],['Игры','Патчи и релизы','games']])}
+ if(n===2){view.insertAdjacentHTML('beforeend','<p>Ответ появится в личном чате.</p><form><input required maxlength="800" aria-label="Вопрос" placeholder="Спроси Виталика"><button class="primary">Спросить</button></form><h2>Контекст</h2>');view.querySelector('form').onsubmit=e=>{e.preventDefault();send(JSON.stringify({ask:view.querySelector('input').value}))};routes([['Память','Сохранённые факты','memory'],['Помощник','Команды и инструменты','assistant']])}
+ if(n===3)routes([['Мои дела','Список и напоминания в Telegram','day'],['Цели','Долгосрочные планы','goals']])
+ if(n===4)routes([['Погода','Прогноз на день','weather'],['Настройки','Темы, подписки и расписание','settings'],['Статистика','Последние семь дней','stats']])
+ view.insertAdjacentHTML('beforeend','<p>↗ Открывается в Telegram</p>');
+ if(n)tg?.BackButton?.show();else tg?.BackButton?.hide();window.scrollTo(0,0)
+}
+tg?.BackButton?.onClick(()=>render(0));render(0)
+</script></body></html>
