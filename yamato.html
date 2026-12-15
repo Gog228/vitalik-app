@@ -850,6 +850,30 @@ body :is(.grid42,.week42) button.chosen.marked{
  .mark[aria-pressed=true] svg{animation:mark10 .18s ease-out}
  @keyframes mark10{from{transform:scale(.86)}to{transform:scale(1)}}
 }
+
+/* Compact overview. The complete lists remain in their sections. */
+body .daily11{gap:16px}
+body .daily11 .skycard{padding:13px 16px;border-radius:17px}
+body .daily11 .skycard h1{font-size:32px;display:inline;margin-right:10px}
+body .daily11 .skycard strong{font-size:14px;line-height:1.35;max-width:66%}
+body .daily11 .skycard small{display:block;font-size:12px}
+body .daily11 .skycard p{display:none}
+body .daily11 .skycard button{bottom:10px;right:10px;min-height:40px}
+body .daily11 .sectionhead{margin:0}
+body .daily11 h2{font-size:18px}
+body .daily11 .list6{margin:0}
+body .daily11 .list6:empty,.resume11:empty{display:none}
+.daily11 .list6 .row:last-child{border-bottom:0}
+body .daily11 .skycard button{top:auto;height:40px;padding:0 12px}
+.daily11 .press-home strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+body .daily11 .press-home{margin:0;padding-block:10px}
+body .daily11 .press-home .press-art{width:62px;height:54px;flex:none}
+body .resume11{margin:12px 0 0}
+body .resume11 button:last-child{flex:0 1 auto;max-width:100%;background:transparent;color:var(--a);padding-inline:0}
+.more11{margin:16px 0;border-top:1px solid var(--line)}
+.more11>summary,.late11>summary{padding:14px 0;color:var(--muted);font-size:15px;cursor:pointer}
+.more11 .block{margin:16px 0}
+.late11>summary{color:var(--a)}
 </style></head>
 <body><main><header class="app-head"><div class="app-brand"><span><span class="accent" aria-hidden="true">✦</span> Yamato</span><time></time></div><div class="headtools"></div></header><div id="view"></div><p id="status" role="status"></p></main><nav aria-label="Разделы"></nav><button type="button" id="add5" data-act="add5" hidden aria-label="Быстро добавить"></button>
 <script>// WebView
@@ -5877,13 +5901,23 @@ function dashboard(w,anime,news,stories,schedule){
  w?weatherCard(w):'',
 
  playing.length?section('Продолжить просмотр',go('Все','Аниме'))+'<div class="rail">'+playing.slice(0,6).map(x=>'<button data-act="animeDetail" data-id="'+esc(x.slug)+'">'+animePoster(x)+'<span><small>Серия '+(Number(x.watched||0)+1)+' из '+esc(x.aired_episodes)+'</small><strong>'+esc(x.title)+'</strong><progress value="'+Number(x.watched||0)+'" max="'+Number(x.aired_episodes)+'"></progress></span></button>').join('')+'</div>':'',
- section('Главное',go('В ленту','Лента'))+(stories||empty('Пока нет публикаций по выбранным темам.')),
- today6(jobs),
+ stories.length?section('Новости',go('В ленту','Лента'))+stories.slice(0,2).join(''):'',
+ jobs.length||options.addButton===false?today6(jobs):'',
  schedule.length?section('Ближайшие серии',btn('Календарь','agendaCalendar'))+schedule.map(([x,t])=>animeCard(x,animeDate(t))).join(''):'',
  highlights.length?section('Скидки Steam',go('Магазин','Игроцентр'))+highlights.map(x=>'<div class="row">'+link(x.url,x.title)+'<strong>−'+Number(x.discount)+'%</strong></div>').join(''):''
  ];
  const sections=order10(blockOrder(),hour,jobs).filter(i=>!(options.off||[]).includes(i)&&content[i]);
- return '<div class="sectionhead welcome"><h1>'+greet+', '+esc(displayName())+'</h1>'+go('Настроить','Главная: блоки')+'</div>'+updates10()+home8(hour)+'<div class="dashboard">'+(sections.length?sections.map(i=>'<section class="block b'+i+'">'+content[i]+'</section>').join(''):empty('В выбранных блоках пока нет данных.'))+'</div>'+tip9();
+ const essential=options.order?.length?sections.slice(0,3):sections.filter(i=>i===0||i===3||i===sections.find(n=>n===1||n===2));
+ const primary=essential.length?essential:sections.slice(0,1);
+ const block=i=>'<section class="block b'+i+'">'+content[i]+'</section>';
+ const rest=sections.filter(i=>!primary.includes(i));
+ const moreNews=sections.includes(2)&&stories.length>2?stories.slice(2).join(''):'';
+ const extra=rest.map(i=>block(i)+(i===2?moreNews:'')).join('')+
+  (primary.includes(2)&&moreNews?'<section class="block">'+section('Ещё из ленты',go('Все новости','Лента'))+moreNews+'</section>':'');
+ return '<div class="sectionhead welcome"><h1>'+greet+', '+esc(displayName())+'</h1>'+go('Настроить','Главная: блоки')+'</div>'+
+  '<div class="dashboard daily11">'+(primary.map(block).join('')||go('Открыть ленту','Лента'))+'</div>'+
+  '<div class="tools8 resume11">'+(draft10()||(allowed8.includes(resume8?.frame?.page)?btn('Продолжить · '+(resume8.article?.title||resume8.frame.page),'continue8'):''))+'</div>'+
+  '<details class="more11"><summary>Ещё на сегодня</summary>'+updates10()+(draft10()&&allowed8.includes(resume8?.frame?.page)?btn('Продолжить · '+resume8.frame.page,'continue8'):'')+home8(hour)+extra+tip9()+'</details>';
 }
 function globalResults(q){
  const term=q.toLocaleLowerCase('ru').trim();
@@ -7477,7 +7511,7 @@ function missingNews(){
 }
 function wantNews(){
  return !document.hidden&&connected&&!expired&&navigator.onLine!==false&&
-  (editionPage()||page==='Поиск'||page==='Сегодня'&&(view.querySelectorAll('.press-home').length<(options.frontCount||4)||prefetch9()))
+  (editionPage()||page==='Поиск'||page==='Сегодня'&&!(options.off||[]).includes(2)&&(view.querySelectorAll('.press-home').length<(options.frontCount||4)||prefetch9()))
 }
 function pagesLater(){
  clearTimeout(pagingTimer);
@@ -7620,10 +7654,10 @@ function today6(jobs){
  const hour=(new Date().getUTCHours()+3)%24;
  const overdue=jobs.filter(([id])=>{const p=planOf(id);return p.due&&officialDate(p.due+'T'+(p.time||'23:59'))<Date.now()});
  const review=overdue.length&&(hour>=19||hour<12)?'<div class="review6"><b>'+ (hour>=19?'Перенести на завтра?':'Осталось со вчера')+'</b>'+overdue.slice(0,4).map(([id,k,t])=>'<div class="row"><span>'+esc(t)+'</span>'+btn(hour>=19?'Завтра':'Сегодня','roll6',id,hour>=19?'1':'0')+'</div>').join('')+'</div>':'';
- return section('Ближайшие дела',go('Все дела','Дела'))+review+'<div class="list6">'+jobs.filter(x=>!review||!overdue.slice(0,4).includes(x)).sort(([a],[b])=>(planOf(a).time||'99').localeCompare(planOf(b).time||'99')).slice(0,3).map(([id,k,t])=>{
+ return section('Дела',go('Все дела','Дела'))+(review?'<details class="late11"><summary>Просрочено · '+overdue.length+'</summary>'+review+'</details>':'')+'<div class="list6">'+jobs.filter(x=>!review||!overdue.includes(x)).sort(([a],[b])=>(planOf(a).time||'99').localeCompare(planOf(b).time||'99')).slice(0,2).map(([id,k,t])=>{
   const p=planOf(id);
   return '<div class="row">'+check6(id,t)+'<button data-act="job5" data-id="'+id+'">'+esc(t)+'<small>'+esc(p.due?dayCaption6(p.due)+(p.time?' · '+p.time:''):'Без срока')+'</small></button></div>'
- }).join('')+btn('＋  Записать дело или мысль','capture6')+'</div>'
+ }).join('')+(options.addButton===false?btn('＋  Записать дело или мысль','capture6'):'')+'</div>'
 }
 function check6(id,t){
  return '<button class="check6" aria-label="Завершить дело '+esc(t)+'" data-act="done" data-id="'+id+'"><i></i></button>'
@@ -8149,9 +8183,8 @@ function evening8(){
  (!today.length&&!next.length&&!shows.length&&!stories.length?'<p>На сегодня всё.</p>':'')+'</details>'
 }
 function home8(hour){
- const frame=resume8?.frame;
- const cont=allowed8.includes(frame?.page)?btn('Продолжить · '+(resume8.article?.title||frame.page),'continue8'):'';
- return draft10()+'<div class="tools8">'+cont+btn('Мне скучно','random8')+'</div>'+(hour>=19?evening8():'')
+
+ return '<div class="tools8">'+btn('Мне скучно','random8')+'</div>'+(hour>=19?evening8():'')
 }
 let lastPick8='';
 function random8(){
@@ -8470,7 +8503,7 @@ function home3(w,anime,news){
  const count=[3,4,5].includes(options.frontCount)?options.frontCount:4;
  const fresh=rotateIssue(curated(normalizeNews(news).filter(x=>!(options.muted||[]).includes(x.source))).filter(x=>!library.hidden.includes(x.key)&&!wasRead(x)&&(!topics.length||topics.includes(x.topic)))).slice(0,count);
  const schedule=trackerUpcoming(anime.filter(x=>['Смотрю','Запланировано'].includes(trackerStatus(x.slug)))).slice(0,4);
- const stories=fresh.map(homePress).join('');
+ const stories=fresh.map((x,i)=>homePress(x,i+1));
  return dashboard(w,anime,news,stories,schedule);
 }
 function homeSettings3(){
