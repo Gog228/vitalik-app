@@ -4779,7 +4779,7 @@ view.addEventListener('input',e=>{
 function render(){
  drawHeader();nav5();quickAdd5();
  let w=state.weather,news=state.news||[],s=state.settings||{},a=state.anime||[],tasks=notes('task');
- let h='<div class="connection"><small class="'+(connected?'ok':'')+'">'+(busy?'Обновляю…':connected?'На связи':'Автономно')+'</small>'+btn('Обновить','sync')+'</div>';
+ let h='<div class="connection"><small class="'+(connected?'ok':'')+'">'+(refreshingSnapshot?'Сохранено · обновляю…':busy?'Обновляю…':connected?'На связи':'Автономно')+'</small>'+btn('Обновить','sync')+'</div>';
  const isFeed=page==='Лента'||page==='Игры';
  document.body.classList.toggle('reading',isFeed);
  if(isFeed)h='<div class="feedhead">'+btn('←','back')+'<h1>'+ (page==='Лента'?'Новости':page) +'</h1>'+btn(state.updating?'Ищу…':'Обновить','refresh_news')+'</div>';
@@ -4821,7 +4821,7 @@ function render(){
   if(value!==undefined&&f.dataset.op!=='editPlan')f.querySelector('input').value=value
  }
  const input6=view.querySelector('[data-op=task] input');if(input6?.value)hint6(input6);
- notice.textContent=error||storageWarning||(busy?'Подожди немного…':connected?'':'Без связи доступны сохранённые данные и новые дела.');
+ notice.textContent=error||storageWarning||(refreshingSnapshot?'':busy?'Подожди немного…':connected?'':'Без связи доступны сохранённые данные и новые дела.');
  if(!error&&!busy&&page==='Аниме'&&undoEpisode){
    notice.innerHTML='Отмечено · '+(undoEpisode.now+(undoEpisode.extra?.length||0))+' из '+undoEpisode.total+btn('Отменить','undoEpisode')
  }else if(!error&&!busy&&undoHide&&['Лента','Игры','Сегодня'].includes(page)){
@@ -4853,8 +4853,7 @@ async function apiEndpoint(){
  }catch{}
  throw new PanelError('Ссылка недействительна. Открой «Мой день» через меню Telegram.',403)
 }
-async function post(data){
- const controller=new AbortController();
+async function post(data,controller=new AbortController()){
  const timeout=setTimeout(()=>controller.abort(),['state','news_page','resource'].includes(data.op)?45000:20000);
  const start=performance.now();try{const result=await request(data,controller.signal);lastLatency=Math.round(performance.now()-start);return result}finally{clearTimeout(timeout)}
 }
@@ -4894,8 +4893,41 @@ function cacheReadState(){
   if(hash.length<160000&&lastMirror!==hash){write(prefix+'.resume',resume);lastMirror=hash}
  }
 }
+let refreshingSnapshot=false,snapshotController;
+async function syncSnapshot(){
+ const controller=snapshotController=new AbortController();
+ refreshingSnapshot=true;
+ try{
+  const next=await post({op:'state'},controller);
+  if(controller.signal.aborted)return;
+  state=next;connected=true;expired=false;retries=0;lastSync=Date.now();error='';
+  cacheReadState()
+ }catch(e){
+  if(snapshotController!==controller)return;
+  connected=false;expired=e.status===403||e.status===404;
+  error=e.status?e.message:'Нет ответа. Показываю сохранённые данные.';
+  if(!expired&&navigator.onLine!==false)retryTimer=setTimeout(()=>{if(!document.hidden)resume()},4000)
+ }finally{
+  if(snapshotController===controller){
+   snapshotController=null;refreshingSnapshot=false;
+   if(!memoDraft&&!view.querySelector('input:focus,textarea:focus,select:focus,details[open],.episodePanel')){
+    render()
+   }else{
+    const label=view.querySelector('.connection small');
+    if(label)label.textContent=connected?'На связи':'Автономно'
+   }
+   if(connected&&page==='Сегодня'&&state.anime?.length)loadAnimeMeta('posters');
+   if(connected&&page==='Аниме'&&!trackerId){loadAnimeMeta('posters');loadCinema()}
+   if(connected&&page==='Погода')loadForecast3();
+   if(connected&&page==='Игроцентр')refreshSteam();
+   if(connected&&editionPage())planEdition(0)
+  }
+ }
+}
 async function run(data={op:'state'}, restore=null){
  if(busy)return;
+ refreshingSnapshot=false;
+ snapshotController?.abort();snapshotController=null;
  /* offline-view-20261215 */
  if(navigator.onLine===false){connected=false;error='Нет сети. Показываю сохранённое. Новые дела отправятся после подключения.';render();return}
  clearTimeout(retryTimer);busy=true;error='';render();
@@ -5123,6 +5155,7 @@ function reconnectNetwork(){
  },1200)
 }
 function resume(){
+ if(refreshingSnapshot)return;
  if(editionPage())planEdition(0);
  if(!busy&&page==='Игроцентр'&&connected)refreshSteam();
  if(!busy&&!memoDraft&&!document.hidden&&!view.querySelector('form:focus-within,.job details[open],.episodePanel')&&!expired&&navigator.onLine!==false&&(networkChanged||!connected||pending.length||episodeQueue.length||Date.now()-lastSync>30000)){
@@ -5200,11 +5233,26 @@ async function restoreDevice3(){
  }
 }
 async function boot3(){
+ if(user?.id&&!state.news){
+  const saved=read(prefix+'.resume',null);
+  if(Array.isArray(saved?.news)&&Array.isArray(saved.anime))state={...saved,...state}
+ }
  if(navigator.onLine===false){
   if(storageDevice)await restoreDevice3();
   return run();
  }
- return run(undefined,storageDevice?restoreDevice3:null)
+ if(launch&&user?.id&&Array.isArray(state.news)&&!pending.length&&!episodeQueue.length){
+  refreshingSnapshot=true;
+  render();
+  if(storageDevice)await restoreDevice3();
+  if(!refreshingSnapshot)return;
+  refreshingSnapshot=false;
+  if(!pending.length&&!episodeQueue.length)return syncSnapshot()
+ }
+ return run(undefined,storageDevice?async()=>{
+  await restoreDevice3();
+  if(state.news&&!view.querySelector('form:focus-within'))render()
+ }:null)
 }
 
 const steamKey=prefix+'.steam3', steamTabs=['Скидки','Для тебя','Скоро','Новинки','Мои игры'];
