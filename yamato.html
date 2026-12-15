@@ -4840,6 +4840,7 @@ function render(){
 function queue(){return pending.map(x=>'<div class="row"><span>'+esc(x.title)+' · ожидает связи</span>'+btn('Убрать','drop',x.id)+'</div>').join('')}
 class PanelError extends Error{constructor(message,status){super(message);this.status=status}}
 const pagesPublicKey='BII0KiwLmAueeKVzH8hCvhzA0RRbecGaRj0raUOxOXgT277fuyfFgAjOfzAj+FXcOGXzuXHrKIVxDteFSF+9l7c=';
+const cloudBase='https://yamato-sync.yamato-46e25dbf.workers.dev/';
 let pagesEndpoint;
 async function apiEndpoint(){
  if(!pagesPublicKey)return '/api';
@@ -4856,14 +4857,15 @@ async function apiEndpoint(){
  throw new PanelError('Ссылка недействительна. Открой «Мой день» через меню Telegram.',403)
 }
 async function post(data,controller=new AbortController()){
- const timeout=setTimeout(()=>controller.abort(),['state','news_page','resource'].includes(data.op)?45000:20000);
+ const cloudRead=pagesPublicKey&&new URLSearchParams(location.search).get('api')===cloudBase&&['state','news_page'].includes(data.op);
+ const timeout=setTimeout(()=>controller.abort(),cloudRead?(retries?15000:8000):['state','news_page','resource'].includes(data.op)?45000:20000);
  const start=performance.now();try{const result=await request(data,controller.signal);lastLatency=Math.round(performance.now()-start);return result}finally{clearTimeout(timeout)}
 }
 async function request(data,signal){
  if(!launch)throw new PanelError('Открой панель кнопкой «Мой день» в меню Telegram.',403);
  const cachedNews=state.news,knownNews=Array.isArray(cachedNews)?state.newsRevision:undefined;
  const endpoint=await apiEndpoint();
- const cloud=endpoint==='https://yamato-sync.yamato-46e25dbf.workers.dev/api';
+ const cloud=endpoint===cloudBase+'api';
  const requestId=cloud?(data.op==='task'?data.id:uid()):undefined;
  const send=payload=>{
   const json=JSON.stringify(payload);
