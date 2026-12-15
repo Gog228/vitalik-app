@@ -5102,7 +5102,7 @@ function openPage(dest,remember=true,frame=undefined){
  page=dest;animeEdit='';
  frame=frame||visitedPages.get(dest)||null;
  restorePage(frame);planEdition(0);
- if(page==='Аниме'){loadCinema();if(trackerId)loadAnimeMeta('title',trackerId);else loadAnimeMeta('posters')}
+ if(page==='Аниме'){loadCinema();if(!trackerId)checkVoice7();if(trackerId)loadAnimeMeta('title',trackerId);else loadAnimeMeta('posters')}
  if(page==='Игроцентр')refreshSteam();
  if(page==='Погода')loadForecast3();
  if(page==='Календарь'){loadCinema();refreshSteam()}
@@ -5118,7 +5118,8 @@ document.onclick=e=>{
  }
  const b=e.target.closest('button[data-act]');if(!b)return;
  const {act:op,id,text}=b.dataset;
- if(fastEdits&&['save','unsave','frequency'].includes(op))return submitEdit({op,id,text});
+ if(fastEdits&&['save','unsave','frequency','done'].includes(op))return submitEdit({op,id,text});
+ if(op==='read_events')write(prefix+'.voices7',read(prefix+'.voices7',[]).map(e=>e.map((x,i)=>i===4?true:x)));
  if(fastEdits&&op==='refresh_news'&&editionPage()&&connected){
   if(editionQueued){acceptEdition();return}
   if(editionInFlight){notice.textContent='Лента уже обновляется.';return}
@@ -5130,6 +5131,7 @@ document.onclick=e=>{
  if(['animeTab','animeShelf','animeLayout','animeClose','animeDetail','animeRetry','animeAdd','animeMute'].includes(op))return animeAction(op,id);
  if(op==='nextNews'){pagingError='';render();return}
  if(op==='showIssue'){render();return scrollTo(0,0)}
+ if(action7(op,id))return;
  if(action6(op,id,text))return;
  if(personalAction5(op,id,text))return;
  if(action42(op,id))return;
@@ -5462,6 +5464,10 @@ async function loadAnimeMeta(name,key=''){
   const result=await post({op:'resource',resource:name,text:key});
   if(!result.data||typeof result.data!=='object')throw Error('bad anime details');
   animeRemember(id,result.data);
+  if(name==='title'&&!result.stale){
+   write(prefix+'.voiceTime7',{...read(prefix+'.voiceTime7',{}),[key]:Date.now()});
+   updateVoices7(result.data)
+  }
  }catch{animeFailures.add(id)}
  finally{
   animeLoads.delete(id);
@@ -5747,7 +5753,7 @@ const dayKey=(ms=Date.now())=>new Date(ms+10800000).toISOString().slice(0,10);
 const section=(title,action)=>'<div class="sectionhead"><h2>'+esc(title)+'</h2>'+action+'</div>';
 const profile=(kind,id,value)=>{
  const data={op:'profile_item',kind,id,value};
- if(fastEdits&&['bookmark','rule','favorite'].includes(kind))return submitEdit(data);
+ if(fastEdits&&(['bookmark','rule','favorite','plan'].includes(kind)||kind==='settings'&&id.startsWith('voice-')))return submitEdit(data);
  if(!busy&&connected)return run(data);
  notice.textContent=busy?'Дождись обновления.':'Для сохранения нужна связь с сервером.'
 };
@@ -5820,8 +5826,7 @@ function recordOpen(key){
  library.opens=Object.fromEntries([[key,{time:Date.now(),topic:interestOf(x)}],...Object.entries(library.opens||{}).filter(([k])=>k!==key)].slice(0,500));
 }
 function inboxEvents(){
- const hidden=options.quiet||[];
- return [...read(prefix+'.deals',[]),...(state.extra?.events||[])].sort((a,b)=>officialDate(b[1])-officialDate(a[1])).filter(x=>!hidden.includes(x[2]));
+ return events7();
 }
 function subscriptions(){
  return '<details class="preferences"><summary>Подписки по словам</summary>'+form('follow','Deadlock, Godot или другая тема','Следить')+
@@ -5851,7 +5856,7 @@ function plans4(){
  const m=planOf(id),p=bucket('project')[m.project],steps=m.steps||[];
  return '<section class="job"><div class="row">'+check6(id,t)+'<strong>'+(m.high?'<b>!</b> ':'')+esc(t)+'</strong></div><details><summary>'+
  esc([m.due===now?'Сегодня':m.due===next?'Завтра':m.due?new Date(m.due+'T12:00:00+03:00').toLocaleDateString('ru',{day:'numeric',month:'long',timeZone:'Europe/Minsk'}):'',m.time,m.alarmId&&m.alarm!=null?'Telegram':'',m.due&&m.due<now?'Просрочено':'',p?.title,steps.length?steps.filter(x=>x.done).length+' / '+steps.length:''].filter(Boolean).join(' · ')||'Назначить срок, напоминание или проект')+'</summary>'+
- star5('Дело',String(id),t)+'<form class="jobedit" data-op="editPlan" data-id="'+id+'"><label>Срок<input type="date" value="'+esc(m.due)+'"></label><label>Проект<select><option value="">Без проекта</option>'+
+ '<div class="tags6">'+btn('Через час','later7',id)+btn('Завтра','roll6',id,'1')+btn('Через неделю','roll6',id,'7')+'</div>'+star5('Дело',String(id),t)+'<form class="jobedit" data-op="editPlan" data-id="'+id+'"><label>Срок<input type="date" value="'+esc(m.due)+'"></label><label>Проект<select><option value="">Без проекта</option>'+
  Object.entries(bucket('project')).map(([key,x])=>'<option value="'+esc(key)+'" '+(key===m.project?'selected':'')+'>'+esc(x.title)+'</option>').join('')+'</select></label>'+
  alarmControls(m)+'<label><input type="checkbox" name="high" '+(m.high?'checked':'')+'>Приоритет</label>'+
  steps.map(x=>'<label><input name="step" type="checkbox" '+(x.done?'checked':'')+'>'+esc(x.text)+'</label>').join('')+
@@ -6192,6 +6197,18 @@ function rotateIssue(list){
   return old*10+repeat+Number((rotation[x.key]||0)>cutoff);
  };
  list.sort((a,b)=>rank(a)-rank(b));
+ // Keep recency and exposure tiers, but avoid runs of the same outlet or topic.
+ for(let i=1;i<Math.min(12,list.length);i++){
+  const prev=list[i-1],current=list[i],tier=rank(current);
+  if(current.source!==prev.source&&current.topic!==prev.topic)continue;
+  let alternative=-1;
+  for(let j=i+1;j<list.length&&rank(list[j])===tier;j++){
+   if(list[j].source===prev.source)continue;
+   if(alternative<0&&current.source===prev.source)alternative=j;
+   if(list[j].topic!==prev.topic){alternative=j;break}
+  }
+  if(alternative>i)list.splice(i,0,list.splice(alternative,1)[0])
+ }
  if(list.length>1&&last.has(list[0].key)&&list[0].key===before[0][0]){
   const other=list.findIndex(x=>x.key!==list[0].key&&x.tier===list[0].tier);
   if(other>0)list.unshift(...list.splice(other,1));
@@ -6274,7 +6291,7 @@ function notes41(){
  const items=memoList(),folders=[...new Set(items.map(([,x])=>x.folder).filter(Boolean))];
  if(!folders.includes(memoFolder))memoFolder='';
  return '<div class="sectionhead"><h2>Заметки</h2>'+btn('+ Создать','openMemo')+'</div>'+
- '<input id="memoQuery" type="search" aria-label="Поиск по заметкам" placeholder="Поиск по заметкам" value="'+esc(memoQuery)+'"><small hidden id="noMemos">Заметки не найдены</small>'+bin42()+
+ '<input id="memoQuery" type="search" aria-label="Поиск по заметкам" placeholder="Поиск по заметкам" value="'+esc(memoQuery)+'"><small hidden id="noMemos">Заметки не найдены</small>'+draftRows7()+bin42()+
  (folders.length?'<div class="pins41">'+['',...folders].map(s=>btn(s||'Все','memoFolder',s,'',s===memoFolder?'chosen':'')).join('')+'</div>':'')+
  (items.filter(([,x])=>!memoFolder||x.folder===memoFolder).map(memoCard).join('')||empty('Запиши идею, сохрани ссылку или составь список.'))+
  (notes('note').length?'<h3>Прежние записи</h3>'+notes('note').map(([id,k,t])=>'<article>'+esc(t)+projectLabel(id)+'</article>').join(''):'');
@@ -6282,7 +6299,7 @@ function notes41(){
 function memoEditor(){
  const m=memoDraft;
  return '<section class="memo41"><div class="row">'+btn('← К записям','closeMemo')+btn(memoSaving?'Сохраняю…':'Сохранить','saveMemo','','','primary')+'</div>'+
- '<input data-memo="title" aria-label="Заголовок" maxlength="100" placeholder="Заголовок" value="'+esc(m.title)+'">'+
+ '<small id="draftStatus7"></small>'+btn('В задачу','memoTask7')+'<input data-memo="title" aria-label="Заголовок" maxlength="100" placeholder="Заголовок" value="'+esc(m.title)+'">'+
  (m.body.match(/https:\/\/[^\s<>]+/gi)||[]).slice(0,8).map((u,i)=>link(u,'Открыть ссылку '+(i+1))).join(' ')+richEditor(m)+'<div id="memoPhoto"></div>'+
  '<label class="attach41">Фото · до четырёх<input multiple type="file" accept="image/jpeg,image/png,image/webp" id="photo41"></label>'+
  '<label>Папка<input data-memo="folder" maxlength="48" value="'+esc(m.folder)+'" placeholder="Например, учёба"></label>'+
@@ -6302,6 +6319,7 @@ function showPhoto(){
  if(!memoDraft.image.length&&memoDraft.photo)box.textContent='Фото на сервере. Для изменения открой заметку при подключении.';
 }
 async function editMemo(id){
+ if(id&&localDrafts7[id]){action7('resume7',id);return}
  const m=bucket('memo')[id];
  memoMessage='';
  const draft=memoDraft={title:'',body:'',folder:memoFolder,color:memoColors[0],...m,image:[],loading:!!m?.photo,id:id||uid()};
@@ -6321,7 +6339,7 @@ async function attachPhoto(file){
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);img.close();
   for(const q of [.8,.6,.4,.25]){
    const data=c.toDataURL('image/jpeg',q);
-   if(data.length<=220000){m.image.push(data);m.dirty=m.changedPhoto=true;showPhoto();return}
+   if(data.length<=220000){m.image.push(data);m.dirty=m.changedPhoto=true;planDraft7();showPhoto();return}
   }
   throw Error();
  }catch{notice.textContent='Выбери JPEG, PNG или WebP до 12 МБ меньшего размера.'}
@@ -6337,6 +6355,7 @@ async function saveMemo(remove=false){
  if(fastEdits){
   const {image,photo,dirty,changedPhoto,loading,recovered,...data}=m;
   if(!submitEdit({...data,op:'memo',remove,photo:changedPhoto?image:undefined}))return;
+  clearDraft7(m.id);
   if(recovered)storeEdits(edits.filter(t=>t.requestId!==recovered));
   memoDraft=null;memoQuery='';memoFolder=remove?'':m.folder;agenda='Заметки';render();return
  }
@@ -6344,12 +6363,12 @@ async function saveMemo(remove=false){
  try{
   const {image,photo,dirty,changedPhoto,loading,...data}=m;
   state=await post({...data,op:'memo',remove,photo:changedPhoto?image:undefined});
-  cacheReadState();memoDraft=null;memoQuery='';memoFolder=remove?'':m.folder;agenda='Заметки';
+  cacheReadState();clearDraft7(m.id);memoDraft=null;memoQuery='';memoFolder=remove?'':m.folder;agenda='Заметки';
  }catch(e){memoMessage=e.status===400?'Запись изменилась. Скопируй текст и открой её заново.':'Не удалось подтвердить запись. Проверь связь.'}
  finally{memoSaving=false;render()}
 }
 function leaveMemo(){
- if(memoSaving||memoDraft?.dirty&&!confirm('Закрыть без сохранения?'))return false;
+ if(memoSaving||memoDraft?.dirty&&!checkpoint7()&&!confirm('Не удалось сохранить черновик. Закрыть без сохранения?'))return false;
  memoDraft=null;return true
 }
 function organizerAction(op,id){
@@ -6397,6 +6416,16 @@ function integrate41(){
   for(const x of list)titles41.set(x.slug,{...titles41.get(x.slug),...x});
  }
 }
+const catalogKey7=prefix+'.catalog7';
+function restoreCatalog7(){
+ const cache=user?.id&&read(catalogKey7,null);
+ if(!cache||Date.now()-cache.time>86400000)return;
+ for(const name of ['catalog41','calendar41','myAnime']){
+  if(Array.isArray(cache[name]))cinemaCache.set(name,cache[name].filter(x=>validAnimeKey(x?.slug)))
+ }
+ integrate41()
+}
+restoreCatalog7();
 async function loadCinema(force=false){
  if(!connected||cinemaBusy||document.hidden||(!force&&Date.now()-cinemaStamp<900000))return;
  cinemaBusy=true;cinemaFailures=[];
@@ -6409,6 +6438,10 @@ async function loadCinema(force=false){
   }catch{cinemaFailures.push(resource)}
  }));
  cinemaBusy=false;cinemaStamp=Date.now();integrate41();
+ if(user?.id&&!cinemaFailures.length){
+  const data=JSON.stringify({time:cinemaStamp,...Object.fromEntries(cinemaCache)});
+  if(data.length<500000)try{localStorage.setItem(catalogKey7,data)}catch{}
+ }
  if(['Аниме','Календарь'].includes(page)&&!busy&&!animeEdit&&!view.querySelector('input:focus,select:focus,details[open]'))render()
 }
 function withInfo(x){
@@ -6446,10 +6479,10 @@ function token41(text){
  let n=17;for(const s of text)n=(Math.imul(31,n)+s.charCodeAt(0))>>>0;return n/4294967296;
 }
 function cinemaPicks(local){
- const genre=new Map();
+ const genre=new Map(),preferred=Object.entries(bucket('settings')).filter(([k,v])=>k.startsWith('voice-')&&v.title).map(([,v])=>v.title);
  for(const x of allSeries(local)){
   const rating=Number(shelfInfo(x.slug).rating||x.personal);
-  const points=rating?(rating-6)/3:menuStatus(x.slug)==='Брошено'?-1:0;
+  const points=rating?(rating-6)/3:menuStatus(x.slug)==='Брошено'?-2:hasFavorite(x.slug)?3:menuStatus(x.slug)==='Завершено'?1:x.watched>2 ? 0.5 : 0;
   for(const g of x.genres||[])genre.set(g,(genre.get(g)||0)+points);
  }
  const favorite=/исекай|друг.*мир|фэнтези|экшен|приключ|комед|магия|игр|повседнев|фантаст|попадан|прокач|сильнейш/i;
@@ -6458,7 +6491,9 @@ function cinemaPicks(local){
   if(blocked42(x)||ownedTitle(x.slug)||shelves41.has(x.slug)&&menuStatus(x.slug)!=='Запланировано'||x.statusLabel==='анонс')continue;
   const tags=x.genres||[];
   const score=tags.reduce((acc,g)=>acc+(favorite.test(g)?1.5:0)+Math.max(-1,Math.min(1,(genre.get(g)||0)/10)),0)+(favorite.test(x.title)?2:0)+(x.rating||0)/3+(inProfile(x.slug)?1:0);
-  picks.push({...x,score});
+  const dub=preferred.find(v=>matchesVoice7(x,v));
+  const match=tags.find(g=>genre.get(g)>0);
+  picks.push({...x,score:score+(dub?2:0)+(match?1:0),why:dub||match&&('По просмотрам · '+match)});
  }
  const seed=dayKey();
  picks.sort((a,b)=>(b.score+token41(b.slug+seed)*5)-(a.score+token41(a.slug+seed)*5));
@@ -6480,7 +6515,7 @@ function cinemaHome(items){
  return '<div class="cinema41">'+(hero?cinemaBanner(hero,'Выбор дня'):cinemaBusy?'<p>Обновляю подборку…</p>':'')+
  filmRail('Продолжить просмотр',series.filter(x=>viewed42(x).size),x=>'Серия '+(Number(x.watched||0)+1))+
  filmRail('Новые серии',live.sort((a,b)=>officialDate(b.prev_date)-officialDate(a.prev_date)),x=>'Вышло '+x.aired_episodes)+
- shelves6()+filmRail('Для тебя',yours,x=>x.genres?.slice(0,2).join(' · '))+
+ shelves6()+filmRail('Для тебя',yours,x=>x.why||x.genres?.slice(0,2).join(' · '))+
  filmRail('Популярное в каталоге',popular)+filmRail('Новинки года',recent.slice(0,6))+
  (upcoming.length?section('Ближайшие серии',btn('Все даты','animeTab','Календарь'))+upcoming.slice(0,3).map(([a,d])=>animeCard(a,animeDate(d))).join(''):'')+
  '<div class="row"><small>'+esc(cinemaBusy?'Синхронизация…':cinemaFailures.includes('myAnime')?'Профиль недоступен':shelves41.size?'YummyAnime · '+shelves41.size+' в списках':'Локальная библиотека')+'</small>'+btn('Обновить','cinemaSync')+'</div>'+
@@ -6518,7 +6553,8 @@ function cinemaAction(op,id){
   const enabled=!bucket('episodeAlert')[id]?.enabled;
   if(enabled&&ownedTitle(id)?.muted){notice.textContent='Сначала включи уведомления тайтла.';return true}
   if(enabled&&!state.settings?.daytime_alerts_enabled){notice.textContent='Включи новые серии в настройках приложения.';return true}
-  if(!busy&&connected)run({op:'episodeAlert',id,enabled});
+  if(fastEdits)submitEdit({op:'episodeAlert',id,enabled});
+  else if(!busy&&connected)run({op:'episodeAlert',id,enabled});
   else notice.textContent='Дождись подключения.';
   break
  }
@@ -6529,7 +6565,10 @@ function cinemaAction(op,id){
 view.addEventListener('change',e=>{
  const {catalog,voice}=e.target.dataset;
  if(catalog){animeFilter[catalog]=e.target.value;cinemaLimit=24;render()}
- if(voice)profile('settings','voice-'+voice,{title:e.target.value})
+ if(voice){
+  profile('settings','voice-'+voice,{title:e.target.value});
+  if(fastEdits)updateVoices7(animeMeta.get('title:'+voice)||titles41.get(voice)||{})
+ }
 });
 
 // A single native dialog keeps focus and the phone's back button inside the sheet.
@@ -6683,7 +6722,7 @@ function syncRich(){
  const el=view.querySelector('#rich42');
  if(!el||!memoDraft)return;
  memoDraft.rich=cleanRich(el.innerHTML);
- memoDraft.body=el.innerText;memoDraft.dirty=true;
+ memoDraft.body=el.innerText;memoDraft.dirty=true;planDraft7();
 }
 function richCommand(cmd){
  const box=view.querySelector('#rich42');
@@ -6742,7 +6781,7 @@ function noteAction42(op,id){
   memoMessage='Конфликт версий. Сохрани отдельную копию.';render();break
  }
  case 'restoreMemo':(fastEdits?submitEdit:run)({op:'memo',restore:true,id,revision:bucket('trash42')[id].revision});break;
- case 'removeImage':memoDraft.image.splice(Number(id),1);memoDraft.photo=!!memoDraft.image.length;memoDraft.dirty=memoDraft.changedPhoto=true;showPhoto();break;
+ case 'removeImage':memoDraft.image.splice(Number(id),1);memoDraft.photo=!!memoDraft.image.length;memoDraft.dirty=memoDraft.changedPhoto=true;planDraft7();showPhoto();break;
  default:return false
  }
  return true
@@ -7181,7 +7220,7 @@ function taskSheet5(title='',date=''){
  }
 }
 function storyLinks5(x){
- return '<div class="storyLinks5">'+star5('Новость',x.key,x.title,x.link)+btn('В задачу','articleTask5',x.key)+btn('В заметку','articleMemo5',x.key)+'</div>'
+ return '<div class="storyLinks5">'+star5('Новость',x.key,x.title,x.link)+btn('В задачу','articleTask5',x.key)+btn('В заметку','articleMemo5',x.key)+btn('Следить за темой','track7',x.key)+'</div>'
 }
 function gameActions5(x){
  const follows=sourceRule(x.title);
@@ -7214,7 +7253,7 @@ function linksAction5(op,id,text){
  case 'articleTask5':taskSheet5(issue[cursor].title+' '+issue[cursor].link);break;
  case 'articleMemo5':{
   const x=issue[cursor];agenda='Заметки';openPage('Дела');editMemo('');
-  memoDraft.title=x.title.slice(0,100);memoDraft.body=[x.title,preview(x),x.link].filter(Boolean).join('\n\n');memoDraft.dirty=true;render();break
+  memoDraft.title=x.title.slice(0,100);memoDraft.body=[x.title,preview(x),x.link].filter(Boolean).join('\n\n');memoDraft.dirty=true;planDraft7();render();break
  }
  case 'gameNews5':{
   const existing=sourceRule(text);
@@ -7395,20 +7434,20 @@ window.addEventListener('online',()=>{pagingError='';pagesLater()});
 const dayNames6=['воскресенье','понедельник','вторник','среду','четверг','пятницу','субботу'];
 const advance6=[['','Без напоминания'],['0','В срок'],['5','За 5 минут'],['15','За 15 минут'],['30','За полчаса'],['60','За час'],['1440','За сутки']];
 function parseQuick(raw,now=Date.now()){
- let text=raw.trim(),due='',time='',alarm='0';
+ let text=raw.trim().replace(/(^|\s)(утром|днём|днем|вечером)(?=\s|,|$)/i,(s,space,v)=>space+({утром:'09:00',днём:'14:00',днем:'14:00',вечером:'19:00'})[v.toLowerCase()]),due='',time='',alarm='0';
  const high=/^(важно|срочно)[: ,]+/i.test(text);
  if(high)text=text.replace(/^(важно|срочно)[: ,]+/i,'');
  const offset=text.match(/(?:[, ]+напомни\s+)?(?:^|\s*)за\s+(час|сутки|\d{1,4}\s*мин(?:ут[ыау]?)?)\s*$/i);
- const relative=text.match(/(?:^|\s)через\s+(час|\d{1,3}\s*(?:мин(?:ут[ыау]?)?|час(?:а|ов)?))(?=\s|,|$)/i);
- const day=text.match(/(?:^|\s)(?:в\s+)?(послезавтра|завтра|сегодня|понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)(?=\s|,|$)/i);
- const clock=text.match(/(?:^|\s)(?:в\s+)?([01]?\d|2[0-3]):([0-5]\d)(?=\s|,|$)/i);
+ const relative=text.match(/(?:^|\s)через\s+(полчаса|час|\d{1,3}\s*(?:мин(?:ут[ыау]?)?|час(?:а|ов)?))(?=\s|,|$)/i);
+ const day=text.match(/(?:^|\s)(?:во?\s+)?(послезавтра|завтра|сегодня|понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)(?=\s|,|$)/i);
+ const clock=text.match(/(?:^|\s)(?:в\s+)?([01]?\d|2[0-3]):([0-5]\d)(?=\s|,|$)/i)||text.match(/(?:^|\s)в\s+([01]?\d|2[0-3])(?=\s|,|$)/i);
  if(offset&&(relative||clock)){
   const n=offset[1].toLowerCase();
   alarm=String(n==='час'?60:n==='сутки'?1440:parseInt(n,10));
   text=text.replace(offset[0],' ')
  }
  if(relative){
-  const v=relative[1].toLowerCase(),t=now+(parseInt(v,10)||1)*(v.includes('час')?3600000:60000);
+  const v=relative[1].toLowerCase(),t=now+(v==='полчаса'?1800000:(parseInt(v,10)||1)*(v.includes('час')?3600000:60000));
   due=dayKey(t);time=new Date(t+10800000).toISOString().slice(11,16);
   text=text.replace(relative[0],' ')
  }else{
@@ -7418,7 +7457,7 @@ function parseQuick(raw,now=Date.now()){
    due=dayKey(now+diff*86400000);text=text.replace(day[0],' ')
   }
   if(clock){
-   time=clock[1].padStart(2,'0')+':'+clock[2];text=text.replace(clock[0],' ');
+   time=clock[1].padStart(2,'0')+':'+(clock[2]||'00');text=text.replace(clock[0],' ');
    due||=dayKey(now);
    if((!day||weekday>=0)&&officialDate(due+'T'+time)<=now)due=dayKey(now+(weekday>=0?7:1)*86400000)
   }
@@ -7657,6 +7696,11 @@ function applyEdit(s,t){
   const notes=s.extra.memo||={},trash=s.extra.trash42||={};
   if(d.remove){trash[k]=t.value;delete notes[k]}
   else{notes[k]=t.value;delete trash[k]}
+ }else if(d.op==='done'){
+  s.notes=(s.notes||[]).filter(([id,kind])=>kind!=='task'||String(id)!==String(k));
+ }else if(d.op==='episodeAlert'){
+  const rules=s.extra.episodeAlert||={};
+  rules[k]={...rules[k],enabled:d.enabled}
  }else if(d.op==='profile_item'){
   const bucket=s.extra[d.kind]||={};
   if(d.value==null)delete bucket[k];else bucket[k]=d.value
@@ -7720,6 +7764,7 @@ async function flushEdits(){
  try{
   const result=await post({...t.data,requestId:t.requestId});
   t.ack=Date.now();
+  if(t.data.kind==='plan'&&result.extra?.plan?.[t.data.id])t.data.value=result.extra.plan[t.data.id];
   if(t.data.op==='memo'){
    const confirmed=result.extra?.[t.data.remove?'trash42':'memo']?.[t.data.id];
    if(confirmed)t.value=confirmed;
@@ -7751,6 +7796,140 @@ window.addEventListener('online',()=>scheduleEdits());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleEdits()});
 scheduleEdits(250);
 
+// Small additions to the existing screens. Never store Telegram launch data.
+const draftKey7=prefix+'.memoDrafts', inboxKey7=prefix+'.inbox';
+let draftTimer7,localDrafts7=user?.id?read(draftKey7,{}):{},inboxPrefs7=read(inboxKey7,{});
+function checkpoint7(){
+ clearTimeout(draftTimer7);
+ const m=memoDraft;
+ if(!user?.id||!m?.dirty)return false;
+ const copy={...m,loading:false};
+ if(!m.changedPhoto)copy.image=[];
+ const next={...localDrafts7,[m.id]:copy};
+ try{localStorage.setItem(draftKey7,JSON.stringify(next));localDrafts7=next;return true}
+ catch{notice.textContent='Не хватает места для черновика. Сохрани заметку перед выходом.';return false}
+}
+function clearDraft7(id){
+ clearTimeout(draftTimer7);
+ delete localDrafts7[id];
+ try{localStorage.setItem(draftKey7,JSON.stringify(localDrafts7))}catch{}
+}
+function planDraft7(){
+ clearTimeout(draftTimer7);
+ draftTimer7=setTimeout(()=>{
+  const hint=view.querySelector('#draftStatus7');
+  if(checkpoint7()&&hint)hint.textContent='Черновик на устройстве'
+ },350)
+}
+view.addEventListener('input',e=>{if(e.target.closest('.memo41'))planDraft7()});
+window.addEventListener('pagehide',checkpoint7);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint7()});
+function draftRows7(){
+ return Object.entries(localDrafts7).map(([id,m])=>'<div class="row">'+btn('Продолжить · '+(m.title||m.body||'Черновик').slice(0,48),'resume7',id)+btn('Удалить','discard7',id)+'</div>').join('')
+}
+function postpone7(id,minutes){
+ const stamp=Date.now()+minutes*60000;
+ const time=new Date(stamp+10800000).toISOString().slice(11,16);
+ const p={...planOf(id),due:dayKey(stamp),time,alarm:'0',follow:planOf(id).follow||'auto'};
+ profile('plan','task-'+id,p)
+}
+function events7(){
+ const due=sortedJobs().flatMap(([id,,title])=>{
+  const p=planOf(id);
+  if(!p.due||p.due>dayKey())return [];
+  const date=p.due+'T'+(p.time||'23:59');
+  return [['task-'+id+'-'+date,date,'Дела',title,false,String(id)]]
+ });
+ const reminders=Object.entries(bucket('alarm42')).flatMap(([id,a])=>{
+  const when=a.snooze||a.due;
+  if(a.done||!when||when.slice(0,10)>dayKey())return [];
+  return [['alarm-'+id+'-'+a.rev,when,'Напоминания',a.title,false,id]]
+ });
+ return [...due,...reminders,...read(prefix+'.voices7',[]),...read(prefix+'.deals',[]),...(state.extra?.events||[])]
+  .filter(e=>!(options.quiet||[]).includes(e[2])&&!(inboxPrefs7[e[0]]>Date.now()))
+  .sort((a,b)=>Number(!!b[5]&&b[2]==='Дела')-Number(!!a[5]&&a[2]==='Дела')||officialDate(b[1])-officialDate(a[1]))
+}
+function eventRow7(e){
+ const [key,stamp,section,title,seen,id]=e;
+ const anime=section==='Аниме'&&state.anime?.find(x=>x.slug===id||title===x.title+' · серия '+x.aired_episodes);
+ const article=section==='Лента'&&state.news?.find(x=>x.title===title);
+ const alarm=section==='Напоминания'&&id&&bucket('alarm42')[id];
+ const action=alarm?btn('Готово','alarmDone',id)+btn('Через час','alarmHour7',id):
+  section==='Дела'&&id?btn('Готово','done',id)+btn('Через час','later7',id):
+  anime?btn('К сериям','series7',anime.slug):article?btn('Читать','story7',article.key):'';
+ return '<article><div class="meta"><span>'+esc(section)+'</span><time>'+esc(dateLabel(stamp))+'</time></div><p>'+esc(title)+'</p><div class="tags6">'+action+
+ (section!=='Дела'&&!alarm?btn('Вернуть через час','pause7',key):'')+btn('Скрыть','hide7',key)+'</div></article>'
+}
+function action7(op,id){
+ switch(op){
+ case 'resume7':{
+  const m=localDrafts7[id];if(!m)break;
+  memoDraft={...m,image:[...(m.image||[])]};memoMessage='Восстановлен черновик';render();break
+ }
+ case 'discard7':if(confirm('Удалить этот черновик с устройства?')){clearDraft7(id);render()}break;
+ case 'memoTask7':{
+  if(!memoDraft)break;
+  const text=(memoDraft.title.trim()||memoDraft.body.trim()).slice(0,200);
+  if(!text){notice.textContent='Сначала напиши заголовок или текст.';break}
+  checkpoint7();taskSheet5(text);break
+ }
+ case 'later7':postpone7(id,60);break;
+ case 'alarmHour7':{
+  const a=bucket('alarm42')[id];
+  if(a&&!busy)run({op:'alarm42',id,rev:a.rev,action:'60'});
+  break
+ }
+ case 'hide7':case 'pause7':{
+  const now=Date.now();
+  inboxPrefs7=Object.fromEntries([[id,now+(op==='hide7'?365*86400000:3600000)],...Object.entries(inboxPrefs7).filter(([k,t])=>k!==id&&t>now)].slice(0,300));
+  write(inboxKey7,inboxPrefs7);render();break
+ }
+ case 'unhide7':inboxPrefs7={};write(inboxKey7,{});render();break;
+ case 'series7':openPage('Аниме');animeAction('animeDetail',id);break;
+ case 'story7':{
+  const x=state.news.find(n=>n.key===id);if(!x)break;
+  issue=[x];cursor=0;readerOrigin=page;returnOrder=null;rememberRead(x);openPage('Чтение');break
+ }
+ case 'track7':{
+  const x=issue[cursor];if(!x)break;
+  open42(top42('Следить за темой')+'<form id="follow7"><label>Имя, игра или событие<input name="term" required maxlength="80" value="'+esc(x.title.split(' ').slice(0,3).join(' ').slice(0,80))+'"></label><small>Совпадения в заголовках и названиях источников появятся в подписках.</small><button class="primary">Следить</button></form>');
+  sheet42.querySelector('input').select();break
+ }
+ default:return false
+ }
+ return true
+}
+sheet42.addEventListener('submit',e=>{
+ if(e.target.id!=='follow7')return;
+ e.preventDefault();
+ const term=e.target.elements.term.value.trim();
+ if(!term)return report42('Напиши ключевое слово.');
+ if(Object.values(bucket('rule')).some(r=>r.term?.toLowerCase()===term.toLowerCase()))return report42('Уже отслеживается.');
+ if(!fastEdits&&(!connected||busy))return report42('Дождись подключения.');
+ if(profile('rule',uid(),{type:'follow',term})!==false)sheet42.close()
+});
+function matchesVoice7(x,term){
+ return !!term&&(x.voices||[]).some(v=>v.toLowerCase().includes(term.toLowerCase()))
+}
+function updateVoices7(x){
+ if(!x?.slug||!x.voices?.length)return;
+ const term=bucket('settings')['voice-'+x.slug]?.title;
+ if(!matchesVoice7(x,term))return;
+ const key='voice:'+x.slug+':'+term,rows=read(prefix+'.voices7',[]);
+ if(rows.some(e=>e[0]===key))return;
+ write(prefix+'.voices7',[[key,new Date().toISOString(),'Аниме',x.title+' · у тайтла указана озвучка '+term,false,x.slug],...rows].slice(0,50))
+}
+function checkVoice7(){
+ const ids=Object.entries(bucket('settings')).filter(([k,v])=>k.startsWith('voice-')&&v.title).map(([k])=>k.slice(6)).filter(validAnimeKey);
+ const checked=read(prefix+'.voiceTime7',{});
+ const id=ids.sort((a,b)=>(checked[a]||0)-(checked[b]||0))[0];
+ if(!id||!connected||document.hidden||Date.now()-(checked[id]||0)<14400000)return;
+ const cached=animeMeta.get('title:'+id);
+ if(cached)updateVoices7(cached);
+ animeMeta.delete('title:'+id);
+ loadAnimeMeta('title',id)
+}
+
 /* Mini App workspaces: private project lists, weather and notification inbox. */
 const workspaceKinds={Проекты:'project',Идеи:'idea',Подборки:'collection'};
 let notifyView='Новые',workspaceKind='Проекты',weatherDay3=0,forecastLoading=false,forecastError=false;
@@ -7779,8 +7958,10 @@ function homeSettings3(){
 function inbox3(){
  const events=inboxEvents();
  const rows=events.filter(e=>notifyView==='Все'||!e[4]);
- return subscriptions()+'<div class="row">'+tabs(['Новые','Все'],'notifyTab',notifyView)+(events.some(e=>!e[4])?btn('Отметить все','read_events'):'')+'</div>'+
-  (rows.map(e=>'<article><div class="meta"><span>'+esc(e[2])+'</span><time>'+esc(dateLabel(e[1]))+'</time></div><p>'+esc(e[3])+'</p></article>').join('')||empty('Новых уведомлений нет.'));
+ return subscriptions()+'<div class="row">'+tabs(['Новые','Все'],'notifyTab',notifyView)+(events.some(e=>!e[4]&&!['Дела','Напоминания'].includes(e[2]))?btn('Прочитано','read_events'):'')+'</div>'+
+  (rows.length?'<small>Скрытие карточки не отменяет напоминание в Telegram.</small>':'')+
+  (Object.values(inboxPrefs7).some(t=>t>Date.now())?btn('Вернуть скрытые и отложенные','unhide7'):'')+
+  (rows.map(eventRow7).join('')||empty('Новых уведомлений нет.'));
 }
 async function loadForecast3(force=false){
  if(!connected||forecastLoading||(!force&&(forecastError||Date.now()-Number(forecast3?.stamp||0)*1000<2700000)))return;
