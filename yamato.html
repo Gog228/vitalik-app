@@ -607,7 +607,7 @@ html[data-palette],html[data-palette] body,body .app-head,body.reading .app-head
 body .headtools button,body .app-brand,body h1,body h2,body h3{color:inherit}
 body small,body .connection small{color:var(--muted)}
 body button,body input,body select,body textarea{background-color:var(--raised);color:var(--fg);border-color:var(--line)}
-body button.primary,body button.chosen,body .switch button.chosen,body #add5{background:var(--a);color:var(--bg)}
+body button.primary,body #add5{background:var(--a);color:var(--bg)}
 body a,body .connection button,body .title button{color:var(--a)}
 body .title button,body .connection button{background:transparent}
 body :is(.entry5,.icon5,.quick5 button,#add5,nav) svg,body nav button:last-child svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
@@ -757,7 +757,7 @@ body .new6 .quickHint{height:auto;display:grid;gap:7px;color:var(--a);margin:0}
 .new6 .quickHint select{width:55%;font-size:14px}
 body[data-page="Дела"] #view>.switch{display:flex;overflow:auto;flex-wrap:nowrap;padding:4px;gap:1px;border-radius:14px}
 body[data-page="Дела"] #view>.switch button{font-size:clamp(11px,3.2vw,15px);padding:6px;flex:1 0 auto}
-body[data-page="Дела"] #view>.switch .chosen{background:var(--raised);color:var(--fg);box-shadow:0 2px 5px #0002}
+
 body .quickHint strong{color:var(--fg);font-size:17px;overflow-wrap:anywhere}
 body .new6 .quickHint label{margin:1px 0}
 #preview6{white-space:pre-line;line-height:1.55}
@@ -787,7 +787,7 @@ body .filmTile>div,body .poster42>div{border-radius:15px}
 body .progress42{background:var(--paper);border-radius:18px;padding:14px}
 body .progress42 button{min-height:48px}
 body .episode42 button{font-size:16px;font-weight:600;border:1px solid var(--line)}
-body .episode42 button.chosen{background:var(--a);color:var(--bg)}
+
 body .sheet42 .grip42{margin-bottom:8px}
 body .sheet42>.row:first-of-type,body .sheet42 .grip42+.row{position:sticky;top:-10px;z-index:3;background:var(--paper);padding:6px 0}
 body .sheet42 label{overflow-wrap:anywhere}
@@ -812,6 +812,27 @@ nav .new8{position:absolute;top:7px;left:calc(50% + 12px);width:7px;height:7px;b
 .nudge9,.timeline9{padding:12px 0;font-size:14px;line-height:1.45}
 .timeline9 button{display:block;width:100%;margin:6px 0;text-align:left}
 nav button{-webkit-touch-callout:none;user-select:none}
+
+
+/* Shared selection states. Keep primary actions, palette samples and focus rings distinct. */
+body :is(.switch,.filters,.press-tags,.filmNav,.tags6,.choices42,.forecast-days) button{
+ -webkit-tap-highlight-color:transparent
+}
+html[data-palette] body :is(.switch,.filters,.press-tags,.filmNav,.forecast-days) button:not(.primary){
+ background:transparent;border-color:transparent;border-radius:0;color:var(--muted)
+}
+body :is(button.chosen,button.booked,.checks42 input:checked+span,.home-list [aria-pressed=true],.forecast-days [aria-pressed=true]){
+ background:transparent;color:var(--a);font-weight:600;
+ box-shadow:inset 0 0 0 1px currentColor
+}
+html[data-palette] body :is(.switch,.filters,.press-tags,.filmNav,.forecast-days) button:is(.chosen,[aria-pressed=true]),
+body.reading #view>.switch button.chosen{
+ background:transparent;color:var(--a);border-color:transparent;border-radius:0;
+ box-shadow:inset 0 -2px currentColor;font-weight:600
+}
+body :is(.grid42,.week42) button.chosen.marked{
+ box-shadow:inset 0 0 0 1px currentColor,inset 0 -3px currentColor
+}
 </style></head>
 <body><main><header class="app-head"><div class="app-brand"><span><span class="accent" aria-hidden="true">✦</span> Yamato</span><time></time></div><div class="headtools"></div></header><div id="view"></div><p id="status" role="status"></p></main><nav aria-label="Разделы"></nav><button type="button" id="add5" data-act="add5" hidden aria-label="Быстро добавить"></button>
 <script>// WebView
