@@ -804,6 +804,10 @@ body .sheet42 label{overflow-wrap:anywhere}
 nav button{position:relative}
 nav .new8{position:absolute;top:7px;left:calc(50% + 12px);width:7px;height:7px;border-radius:50%;background:var(--a)}
 .job,.dispatch{touch-action:pan-y pinch-zoom}
+.thumb9{float:right;object-fit:cover;border-radius:9px;margin:0 0 6px 10px}
+.nudge9,.timeline9{padding:12px 0;font-size:14px;line-height:1.45}
+.timeline9 button{display:block;width:100%;margin:6px 0;text-align:left}
+nav button{-webkit-touch-callout:none;user-select:none}
 </style></head>
 <body><main><header class="app-head"><div class="app-brand"><span><span class="accent" aria-hidden="true">✦</span> Yamato</span><time></time></div><div class="headtools"></div></header><div id="view"></div><p id="status" role="status"></p></main><nav aria-label="Разделы"></nav><button type="button" id="add5" data-act="add5" hidden aria-label="Быстро добавить"></button>
 <script>// WebView
@@ -4829,7 +4833,7 @@ function render(){
  overlayEdits();
  drawHeader();nav5();quickAdd5();
  let w=state.weather,news=state.news||[],s=state.settings||{},a=state.anime||[],tasks=notes('task');
- const cloudAge=state.cloudStamp?Math.floor((Date.now()-state.cloudStamp)/60000):0;
+ const cloudAge=state.cloudStamp?Math.floor((Date.now()-(state.sourceStamp||state.cloudStamp))/60000):0;
  const onlineLabel=cloudAge>=12?'Копия · '+cloudAge+' мин назад':state.cloudStamp?'На связи · облако':'На связи';
  let h='<div class="connection"><small class="'+(connected?'ok':'')+'">'+(refreshingSnapshot?'Сохранено · обновляю…':busy?'Обновляю…':connected?onlineLabel:'Автономно')+'</small>'+btn('Обновить','sync')+'</div>';
  const isFeed=page==='Лента'||page==='Игры';
@@ -4936,7 +4940,7 @@ async function request(data,signal){
    if(signal.aborted)throw new DOMException('Timeout','AbortError')
   }else early.controller.abort()
  }
- if(!res)res=await send({...data,knownNews,knownStamp,paged:true,requestId,wait:cloud});
+ if(!res)res=await send({...data,knownNews,knownStamp,paged:true,requestId,wait:cloud,direct:cloud});
  for(let i=0;cloud&&res.status===202;i++){
   await res.text();
   await new Promise(resolve=>setTimeout(resolve,Math.min(1800,700+250*i)));
@@ -5096,6 +5100,10 @@ function openPage(dest,remember=true,frame=undefined){
  if(frame===undefined&&page===dest)return;
  if(memoDraft&&!leaveMemo())return;
  if(page!==dest){
+  if(user?.id&&['Лента','Игры','Аниме','Дела'].includes(dest)){
+   const counts=read(prefix+'.visits9',{});
+   counts[dest]=(counts[dest]||0)+1;write(prefix+'.visits9',counts)
+  }
   remember8();
   finishRead6();
   trialTheme="";
@@ -5150,6 +5158,7 @@ document.onclick=e=>{
  if(['animeTab','animeShelf','animeLayout','animeClose','animeDetail','animeRetry','animeAdd','animeMute'].includes(op))return animeAction(op,id);
  if(op==='nextNews'){pagingError='';render();return}
  if(op==='showIssue'){render();return scrollTo(0,0)}
+ if(action9(op,id,text))return;
  if(action7(op,id))return;
  if(action6(op,id,text))return;
  if(personalAction5(op,id,text))return;
@@ -5771,6 +5780,7 @@ const bucket=k=>state.extra?.[k]||{};
 const dayKey=(ms=Date.now())=>new Date(ms+10800000).toISOString().slice(0,10);
 const section=(title,action)=>'<div class="sectionhead"><h2>'+esc(title)+'</h2>'+action+'</div>';
 const profile=(kind,id,value)=>{
+ if(kind==='plan'&&value)value=moved9(planOf(id.replace(/^task-/,'')),value);
  const data={op:'profile_item',kind,id,value};
  if(fastEdits&&(['bookmark','rule','favorite','plan'].includes(kind)||kind==='settings'&&id.startsWith('voice-')))return submitEdit(data);
  if(!busy&&connected)return run(data);
@@ -5809,7 +5819,7 @@ function dashboard(w,anime,news,stories,schedule){
  highlights.length?section('Скидки Steam',go('Магазин','Игроцентр'))+highlights.map(x=>'<div class="row">'+link(x.url,x.title)+'<strong>−'+Number(x.discount)+'%</strong></div>').join(''):''
  ];
  const sections=blockOrder().filter(i=>!(options.off||[]).includes(i)&&content[i]);
- return '<div class="sectionhead welcome"><h1>'+greet+', '+esc(displayName())+'</h1>'+go('Настроить','Главная: блоки')+'</div>'+home8(hour)+'<div class="dashboard">'+(sections.length?sections.map(i=>'<section class="block b'+i+'">'+content[i]+'</section>').join(''):empty('В выбранных блоках пока нет данных.'))+'</div>';
+ return '<div class="sectionhead welcome"><h1>'+greet+', '+esc(displayName())+'</h1>'+go('Настроить','Главная: блоки')+'</div>'+home8(hour)+'<div class="dashboard">'+(sections.length?sections.map(i=>'<section class="block b'+i+'">'+content[i]+'</section>').join(''):empty('В выбранных блоках пока нет данных.'))+'</div>'+tip9();
 }
 function globalResults(q){
  const term=q.toLocaleLowerCase('ru').trim();
@@ -5837,7 +5847,7 @@ function stats4(){
  const metrics=[['Выполнено дел',jobs.length],['Открыто статей',reads.length],['Отметок просмотра',watched.length],['Тайтлов с прогрессом',new Set(watched.map(x=>x.title)).size]];
  return tabs(['Неделя','30 дней'],'period4',period4)+'<div class="metrics">'+metrics.map(([t,n])=>'<div><strong>'+n+'</strong>'+t+'</div>').join('')+'</div><h2>Интересы</h2>'+
  ([...counts].sort((a,b)=>b[1]-a[1]).slice(0,7).map(([t,n])=>'<div class="row">'+esc(t)+'<progress max="'+reads.length+'" value="'+n+'"></progress>'+n+'</div>').join('')||empty('Открой материалы в ленте, чтобы увидеть темы.'))+
- '<small>Открытия на этом устройстве, до 500 статей. Учтены последние 100 изменений прогресса.</small>';
+ '<small>Открытия на этом устройстве, до 500 статей. Учтены последние 100 изменений прогресса.</small>'+review9(cut);
 }
 function recordOpen(key){
  if(library.learn===false)return;
@@ -5875,9 +5885,9 @@ function plans4(){
  const m=planOf(id),p=bucket('project')[m.project],steps=m.steps||[];
  return '<section class="job"><div class="row">'+check6(id,t)+'<strong>'+(m.high?'<b>!</b> ':'')+esc(t)+'</strong></div><details><summary>'+
  esc([m.due===now?'Сегодня':m.due===next?'Завтра':m.due?new Date(m.due+'T12:00:00+03:00').toLocaleDateString('ru',{day:'numeric',month:'long',timeZone:'Europe/Minsk'}):'',m.time,m.alarmId&&m.alarm!=null?'Telegram':'',m.due&&m.due<now?'Просрочено':'',p?.title,steps.length?steps.filter(x=>x.done).length+' / '+steps.length:''].filter(Boolean).join(' · ')||'Назначить срок, напоминание или проект')+'</summary>'+
- '<div class="tags6">'+btn('Через час','later7',id)+btn('Завтра','roll6',id,'1')+btn('Через неделю','roll6',id,'7')+'</div>'+star5('Дело',String(id),t)+'<form class="jobedit" data-op="editPlan" data-id="'+id+'"><label>Срок<input type="date" value="'+esc(m.due)+'"></label><label>Проект<select><option value="">Без проекта</option>'+
+ '<div class="tags6">'+btn('Через час','later7',id)+btn('Завтра','roll6',id,'1')+btn('Через неделю','roll6',id,'7')+'</div>'+nudge9(id,m)+star5('Дело',String(id),t)+'<form class="jobedit" data-op="editPlan" data-id="'+id+'"><label>Срок<input type="date" value="'+esc(m.due)+'"></label><label>Проект<select><option value="">Без проекта</option>'+
  Object.entries(bucket('project')).map(([key,x])=>'<option value="'+esc(key)+'" '+(key===m.project?'selected':'')+'>'+esc(x.title)+'</option>').join('')+'</select></label>'+
- alarmControls(m)+'<label><input type="checkbox" name="high" '+(m.high?'checked':'')+'>Приоритет</label>'+
+ cyclePicker9(m.cycle)+alarmControls(m)+'<label><input type="checkbox" name="high" '+(m.high?'checked':'')+'>Приоритет</label>'+
  steps.map(x=>'<label><input name="step" type="checkbox" '+(x.done?'checked':'')+'>'+esc(x.text)+'</label>').join('')+
  '<input type="text" maxlength="140" aria-label="Новый шаг" placeholder="Добавить шаг"><button class="primary">Сохранить</button></form></details></section>'
  }).join('')||empty('На этот период дел нет.'))+
@@ -5999,7 +6009,9 @@ function submit4(f){
   if(alarm!==''&&(!due||!time||Date.parse(due+'T'+time+':00+03:00')-Number(alarm)*60000<=Date.now())){
    notice.textContent='Выбери дату и время, чтобы напоминание было в будущем.';return true
   }
-  profile('plan','task-'+id,{steps,time,alarm,follow:f.elements.follow.value,high:f.elements.high.checked,due:f.querySelector('[type=date]').value,project:f.querySelector('select').value});
+  const cycle=f.elements.cycle?.value||'';
+  if(cycle&&!due){notice.textContent='Для повторов выбери дату.';return true}
+  profile('plan','task-'+id,{cycle,steps,time,alarm,follow:f.elements.follow.value,high:f.elements.high.checked,due:f.querySelector('[type=date]').value,project:f.querySelector('select').value});
   return true
  }
  if(f.dataset.op==='follow'){
@@ -6154,7 +6166,7 @@ function reader(){
  '<div class="row">'+btn('← Назад','back')+'<small>'+(cursor+1)+' / '+issue.length+'</small>'+btn(options.largeText?'А−':'А+','resizePress')+'</div>'+
  pressArt(x)+pressByline(x)+'<h1>'+esc(x.title)+'</h1>'+
  '<div class="readbody">'+(summary?'<small>Анонс источника</small><p>'+esc(summary)+'</p>':empty('Источник опубликовал только заголовок.'))+
- storyLinks5(x)+'<div class="reader-actions">'+sourceLink(x)+btn('Копировать ссылку','copyStory',x.key)+'</div>'+
+ chronology9(x)+storyLinks5(x)+'<div class="reader-actions">'+sourceLink(x)+btn('Копировать ссылку','copyStory',x.key)+'</div>'+
  (state.saved?.[x.key]?folderPicker(x):'')+
  '<div class="reader-nav">'+(cursor?btn('← Предыдущая','turnStory',cursor-1):'')+(cursor+1<issue.length?btn('Следующая →','turnStory',cursor+1,'','primary'):btn('К подборке','back'))+'</div>'+
  (isNews?storyActions(x):'')+'</div>'+
@@ -6305,7 +6317,7 @@ function formatMemo(raw){
  }).join('');
 }
 function memoCard([id,m]){
- return '<button draggable="true" class="memoCard tone'+memoColors.indexOf(m.color)+'" data-act="openMemo" data-id="'+esc(id)+'"><small>'+esc([m.pinned?'Закреплено':'',m.folder,bucket('project')[m.project]?.title,m.photo?'Фото':''].filter(Boolean).join(' · ')||'Заметка')+'</small><strong>'+esc(m.title)+'</strong><span>'+esc(m.body.slice(0,120))+'</span></button>';
+ return '<button draggable="true" class="memoCard tone'+memoColors.indexOf(m.color)+'" data-act="openMemo" data-id="'+esc(id)+'">'+memoThumb9(m)+'<small>'+esc([m.pinned?'Закреплено':'',m.folder,bucket('project')[m.project]?.title,m.photo?'Фото':''].filter(Boolean).join(' · ')||'Заметка')+'</small><strong>'+esc(m.title)+'</strong><span>'+esc(m.body.slice(0,120))+'</span></button>';
 }
 function notes41(){
  const items=memoList(),folders=[...new Set(items.map(([,x])=>x.folder).filter(Boolean))];
@@ -6359,7 +6371,7 @@ async function attachPhoto(file){
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);img.close();
   for(const q of [.8,.6,.4,.25]){
    const data=c.toDataURL('image/jpeg',q);
-   if(data.length<=220000){m.image.push(data);m.dirty=m.changedPhoto=true;planDraft7();showPhoto();return}
+   if(data.length<=220000){m.image.push(data);m.thumb=await thumbnail9(m.image[0]);m.dirty=m.changedPhoto=true;planDraft7();showPhoto();return}
   }
   throw Error();
  }catch{notice.textContent='Выбери JPEG, PNG или WebP до 12 МБ меньшего размера.'}
@@ -6533,7 +6545,7 @@ function cinemaHome(items){
  const yours=rest.filter(x=>!used.has(x.slug)).slice(0,10);yours.forEach(x=>used.add(x.slug));
  const popular=rest.filter(x=>!used.has(x.slug)&&x.views).sort((a,b)=>b.views-a.views);
  return '<div class="cinema41">'+(hero?cinemaBanner(hero,'Выбор дня'):cinemaBusy?'<p>Обновляю подборку…</p>':'')+
- filmRail('Продолжить просмотр',series.filter(x=>viewed42(x).size),x=>'Серия '+(Number(x.watched||0)+1))+
+ watch9(items)+filmRail('Продолжить просмотр',series.filter(x=>viewed42(x).size),x=>'Серия '+(Number(x.watched||0)+1))+
  filmRail('Новые серии',live.sort((a,b)=>officialDate(b.prev_date)-officialDate(a.prev_date)),x=>'Вышло '+x.aired_episodes)+
  shelves6()+filmRail('Для тебя',yours,x=>x.why||x.genres?.slice(0,2).join(' · '))+
  filmRail('Популярное в каталоге',popular)+filmRail('Новинки года',recent.slice(0,6))+
@@ -6641,7 +6653,7 @@ function alarmEditor(id,task=false,legacy=null){
  '<form id="schedule42"><input required name="title42" maxlength="200" aria-label="Название" placeholder="О чём напомнить?" value="'+esc(title)+'">'+
  '<div class="choices42">'+[['Сегодня',0],['Завтра',1],['В выходные',(6-new Date(dayKey()+'T00:00Z').getUTCDay()+7)%7],['Через неделю',7]].map(([t,n])=>local42(t,'pick',dayAt42(dayKey(),n))).join('')+'</div>'+
  '<div id="dates42"></div><div class="row"><span id="chosen42"></span><input aria-label="Время" type="time" name="at" required value="'+(row?.due||d).slice(11,16)+'"></div><div class="choices42">'+times.map(t=>local42(t,'time',t)).join('')+'</div>'+
- (task?'<label><input type="checkbox" name="high"> Высокий приоритет</label><label>Проект<select name="project"><option value="">Без проекта</option>'+Object.entries(bucket('project')).map(([k,x])=>'<option value="'+esc(k)+'">'+esc(x.title)+'</option>').join('')+'</select></label>'+alarmPicker6('0')+followPicker6()+'':
+ (task?'<label><input type="checkbox" name="high"> Высокий приоритет</label><label>Проект<select name="project"><option value="">Без проекта</option>'+Object.entries(bucket('project')).map(([k,x])=>'<option value="'+esc(k)+'">'+esc(x.title)+'</option>').join('')+'</select></label>'+cyclePicker9()+alarmPicker6('0')+followPicker6()+'':
  '<label>Повтор<select name="mode">'+Object.entries(modes).map(([k,t])=>'<option value="'+k+'" '+(row?.mode===k?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
  '<div class="checks42" id="week42">'+checks([0,1,2,3,4,5,6],'week',row?.week||[],['Пн','Вт','Ср','Чт','Пт','Сб','Вс'])+'</div>'+
  '<label id="every42">Интервал<input type="number" name="interval" min="1" max="365" value="'+(row?.interval||1)+'"></label>'+
@@ -6669,7 +6681,7 @@ sheet42.addEventListener('submit',async e=>{
  if(f.get('mode')==='days'&&!f.has('week'))return report42('Выбери дни недели.');
  if(f.get('until')&&f.get('until')<edit42.day)return report42('Дата окончания раньше начала.');
  const {id,rev,task}=edit42;
- const data=task?{op:'task',id,text,plan:{due:edit42.day,time:f.get('at'),project:f.get('project'),high:f.has('high'),alarm:f.get('alarm'),follow:f.get('follow')}}:
+ const data=task?{op:'task',id,text,plan:{cycle:f.get('cycle')||'',due:edit42.day,time:f.get('at'),project:f.get('project'),high:f.has('high'),alarm:f.get('alarm'),follow:f.get('follow')}}:
  {op:'alarm42',id,rev,legacy:edit42.legacy,text,due,mode:f.get('mode'),week:f.getAll('week').map(Number),interval:Number(f.get('interval')||1),until:f.get('until')||'',offsets:f.getAll('offsets').map(Number),again:Number(f.get('again'))};
  if(!connected)return report42('Нет связи. Сохрани после подключения.');
  sending42=true;report42('Сохраняю…');
@@ -6801,7 +6813,7 @@ function noteAction42(op,id){
   memoMessage='Конфликт версий. Сохрани отдельную копию.';render();break
  }
  case 'restoreMemo':(fastEdits?submitEdit:run)({op:'memo',restore:true,id,revision:bucket('trash42')[id].revision});break;
- case 'removeImage':memoDraft.image.splice(Number(id),1);memoDraft.photo=!!memoDraft.image.length;memoDraft.dirty=memoDraft.changedPhoto=true;planDraft7();showPhoto();break;
+ case 'removeImage':memoDraft.image.splice(Number(id),1);memoDraft.thumb='';memoDraft.photo=!!memoDraft.image.length;memoDraft.dirty=memoDraft.changedPhoto=true;planDraft7();showPhoto();break;
  default:return false
  }
  return true
@@ -7159,7 +7171,7 @@ function profilePage5(){
  '<p>Фото берётся из Telegram, если доступно. Имя меняется только в Yamato.</p>'+entry5('Интересы','Мои интересы','compass')+entry5('Статистика','Активность','stats')
 }
 function connection5(){
- return '<div class="sync5"><h2>'+(connected?'На связи':'Автономно')+'</h2><p>'+esc(syncInfo5())+'</p><p>Дел в очереди · '+pending.length+'<br>Отметок серий · '+episodeQueue.length+'</p>'+btn('Синхронизировать','sync')+'</div><p>При запуске игры сервер приостанавливается. После смены адреса открой приложение через «Мой день».</p>'
+ return '<div class="sync5"><h2>'+(connected?'На связи':'Автономно')+'</h2><p>'+esc(syncInfo5())+'</p><p>Дел в очереди · '+pending.length+'<br>Отметок серий · '+episodeQueue.length+'</p>'+btn('Синхронизировать','sync')+'</div>'+connection9()
 }
 function personalPage5(name){
  switch(name){
@@ -7397,7 +7409,7 @@ function missingNews(){
 }
 function wantNews(){
  return !document.hidden&&connected&&!expired&&navigator.onLine!==false&&
-  (editionPage()||page==='Поиск'||page==='Сегодня'&&view.querySelectorAll('.press-home').length<(options.frontCount||4))
+  (editionPage()||page==='Поиск'||page==='Сегодня'&&(view.querySelectorAll('.press-home').length<(options.frontCount||4)||prefetch9()))
 }
 function pagesLater(){
  clearTimeout(pagingTimer);
@@ -7795,7 +7807,14 @@ async function flushEdits(){
  let delay=0;
  try{
   const result=await post({...t.data,requestId:t.requestId});
-  t.ack=Date.now();
+  t.ack=result.cloudStamp||Date.now();
+  if(result.sourceStamp){
+   state.sourceStamp=result.sourceStamp;state.pendingPC=result.pendingPC||0;
+   if(t.data.op==='done'){
+    state.notes=result.notes;state.extra.plan=result.extra.plan;state.extra.archive=result.extra.archive;
+    if(!memoDraft&&!busy&&page==='Дела'&&!view.querySelector('form:focus-within,details[open]'))render()
+   }
+  }
   if(t.data.kind==='plan'&&result.extra?.plan?.[t.data.id])t.data.value=result.extra.plan[t.data.id];
   if(t.data.op==='memo'){
    const confirmed=result.extra?.[t.data.remove?'trash42':'memo']?.[t.data.id];
@@ -7920,7 +7939,9 @@ function action7(op,id){
  case 'series7':openPage('Аниме');animeAction('animeDetail',id);break;
  case 'story7':{
   const x=state.news.find(n=>n.key===id);if(!x)break;
-  issue=[x];cursor=0;readerOrigin=page;returnOrder=null;rememberRead(x);openPage('Чтение');break
+  issue=[x];cursor=0;rememberRead(x);
+  if(page==='Чтение'){render();scrollTo(0,0);break}
+  readerOrigin=page;returnOrder=null;openPage('Чтение');break
  }
  case 'track7':{
   const x=issue[cursor];if(!x)break;
@@ -8091,6 +8112,175 @@ view.addEventListener('touchend',e=>{
  if(dx>0&&fastEdits&&start.row.matches('.job'))start.row.querySelector('[data-act=done]')?.click();
  if(dx<0&&editionPage()&&start.row.matches('.dispatch'))start.row.querySelector('[data-act=hide]')?.click()
 },{passive:true});
+
+// Everyday tools, with no tracking outside the current account.
+const cycleNames9={'':'Один раз',daily:'Каждый день',weekdays:'По будням',weekly:'Раз в неделю',monthly:'Раз в месяц'};
+function cyclePicker9(value=''){
+ if(!fastEdits)return '';
+ return '<label>Повтор дела<select name="cycle">'+Object.entries(cycleNames9).map(([k,t])=>'<option value="'+k+'" '+(k===value?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'
+}
+function moved9(old,plan){
+ const next={...plan};
+ if(old.due&&next.due&&(next.due+'T'+(next.time||'00:00'))>(old.due+'T'+(old.time||'00:00'))){
+  next.moves=[...(old.moves||[]),Date.now()].slice(-12)
+ }else next.moves=old.moves||[];
+ if(next.cycle==='monthly')next.anchor=Number(next.due.slice(-2));
+ return next
+}
+function nudge9(id,m){
+ if((m.moves||[]).length<2)return '';
+ return '<div class="nudge9">Уже переносили '+m.moves.length+' раз. Попробуй выбрать первый шаг на 10 минут или другое время.<div class="tags6">'+btn('Первый шаг','step9',id)+btn('Завтра в 10:00','morning9',id)+'</div></div>'
+}
+function thumbnail9(image){
+ return new Promise(resolve=>{
+  const img=new Image();
+  img.onload=()=>{
+   try{
+    const canvas=document.createElement('canvas');canvas.width=120;canvas.height=80;
+    const factor=Math.max(120/img.width,80/img.height),w=img.width*factor,h=img.height*factor;
+    canvas.getContext('2d').drawImage(img,(120-w)/2,(80-h)/2,w,h);
+    resolve(canvas.toDataURL('image/jpeg',.58))
+   }catch{resolve('')}
+  };
+  img.onerror=()=>resolve('');
+  img.src=image
+ })
+}
+function memoThumb9(m){
+ return m.photo&&/^data:image\/jpeg;base64,/.test(m.thumb||'')?'<img class="thumb9" width="72" height="48" loading="lazy" src="'+esc(m.thumb)+'" alt="Фото заметки">':''
+}
+const tokens9=t=>new Set((String(t).toLowerCase().match(/[а-яёa-z0-9+#-]{3,}/gi)||[]).filter(w=>!['для','как','что','при','это','или','the','and','with','после','стало','вышел','будет','свою','игры','игра','новый','новая','новые','игре'].includes(w)));
+function chronology9(x){
+ const terms=Object.values(bucket('rule')).filter(r=>r.type==='follow'&&r.term&&x.title.toLowerCase().includes(r.term.toLowerCase()));
+ const words=tokens9(x.title);
+ const rows=normalizeNews(state.news||[]).filter(y=>{
+  if(y.key===x.key||library.hidden.includes(y.key)||(options.muted||[]).includes(y.source))return false;
+  if(terms.some(r=>y.title.toLowerCase().includes(r.term.toLowerCase())))return true;
+  return [...tokens9(y.title)].filter(t=>words.has(t)).length>=2
+ }).sort((a,b)=>recentKey(a)-recentKey(b));
+ return rows.length?'<details class="timeline9"><summary>По теме · '+rows.length+'</summary>'+rows.map(y=>btn(pressTime(y)+' · '+y.title,'story7',y.key)).join('')+'</details>':''
+}
+const tips9=[
+ ['Собери прототип','Попробуй одну механику за вечер в Godot. Оставь графику на потом.','https://docs.godotengine.org/ru/stable/'],
+ ['Звук для игры','Подбери три звука для интерфейса. Проверь лицензию каждого файла.','https://freesound.org/'],
+ ['Эскиз уровня','Набросай карту локации с коротким и длинным маршрутом.','https://excalidraw.com/'],
+ ['Видео за 20 минут','Сними три коротких фрагмента разработки и склей в один ролик.','https://www.shotcut.org/'],
+ ['Палитра для игры','Выбери восемь цветов и нарисуй предмет для инвентаря.','https://lospec.com/palette-list'],
+ ['Идея для портфолио','Сделай страницу демоверсии с одним видео и тремя скриншотами.','https://itch.io/'],
+ ['Разбор игры','Запиши три причины, по которым хочется вернуться в любимую игру.',''],
+ ['Открытые игровые ассеты','Найди набор для следующего прототипа. Проверь условия использования.','https://kenney.nl/assets'],
+ ['Микроуслуга','Сформулируй одну услугу, которую можешь выполнить за день, и подготовь пример результата.',''],
+ ['Скринкаст','Запиши минутное прохождение собственного уровня.','https://obsproject.com/']
+];
+function tip9(){
+ const [title,idea,url]=tips9[Math.floor(Date.parse(dayKey())/86400000)%tips9.length];
+ return '<details class="evening8"><summary>Находка дня · '+esc(title)+'</summary><p>'+esc(idea)+'</p>'+(url?link(url,'Открыть ресурс'):'')+btn('В задачу','tip9','',idea)+'</details>'
+}
+function watch9(items){
+ const options=[20,60,180];
+ const films=items.filter(x=>menuStatus(x.slug)==='Смотрю'&&x.aired_episodes>viewed42(x).size);
+ if(!films.length)return '';
+ return '<details class="evening8"><summary>Аниме на вечер</summary><div class="tags6">'+options.map(n=>btn(n===180?'Весь вечер':n+' мин','watch9',n,'',watchTime9===n?'chosen':'')).join('')+'</div><div id="fits9">'+fits9(films)+'</div></details>'
+}
+let watchTime9=60;
+function fits9(items){
+ const choices=[];
+ for(const x of items){
+  const data=animeMeta.get('title:'+x.slug)||bucket('filmFacts')[x.slug]||x;
+  const known=data.total>0&&data.duration>0;
+  const minutes=known?Math.max(1,Math.ceil(data.duration/data.total/60)):24;
+  const count=Math.min(x.aired_episodes-viewed42(x).size,Math.floor(watchTime9/minutes));
+  if(count>0&&menuStatus(x.slug)==='Смотрю')choices.push(btn(x.title+' · '+count+' сер. · '+(known?'':'≈')+count*minutes+' мин','animeDetail',x.slug))
+ }
+ return choices.slice(0,6).join('')||'<small>Нет серии, которая точно поместится. Попробуй больше времени.</small>'
+}
+function review9(cut){
+ const watched=(state.extra?.anime_history||[]).filter(x=>officialDate(x.date)>=cut).reduce((n,x)=>n+Math.max(0,(x.episode||0)-(x.previous??x.episode)),0);
+ const moves=sortedJobs().map(([id,,name])=>({name,n:(planOf(id).moves||[]).filter(t=>t>=cut).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n);
+ return '<h2>Ритм за период</h2><div class="row">Новых отметок серий <strong>'+watched+'</strong></div><small>По последним 100 изменениям счётчика.</small><h3>Что откладывалось</h3>'+
+ (moves.slice(0,5).map(x=>'<div class="row">'+esc(x.name)+'<strong>×'+x.n+'</strong></div>').join('')||empty('У открытых дел нет переносов за период.'))
+}
+let long9,press9,prevent9=0;
+function quick9(name){
+ const actions={
+ 'Сегодня':[['Поиск','go','Поиск'],['Календарь','go','Календарь'],['Мне скучно','random8']],
+ 'Лента':[['Новые','news9','Новые'],['Подписки','news9','Подписки'],['Закладки','go','Закладки']],
+ 'Аниме':[['Продолжить','anime9','Для тебя'],['Календарь','anime9','Календарь'],['Поиск','anime9','Поиск']],
+ 'Дела':[['Новая задача','capture6'],['Новая заметка','openMemo'],['Напоминания','alarms9']],
+ 'Моё':[['Уведомления','go','Уведомления'],['Статистика','go','Статистика'],['Подключение','go','Подключение']]
+ };
+ const choices=actions[name]||[[name,'go',name],['Моё','go','Моё']];
+ open42(top42(name)+choices.map(([t,act,id])=>btn(t,act,id||'','','wide42')).join(''))
+}
+nav.addEventListener('pointerdown',e=>{
+ const b=e.target.closest('[data-act=go]');if(!b||e.button!==0||memoDraft)return;
+ press9=[e.clientX,e.clientY];
+ clearTimeout(long9);
+ long9=setTimeout(()=>{if(!b.isConnected)return;prevent9=Date.now()+700;tap42();quick9(b.dataset.id)},520)
+});
+function cancel9(){clearTimeout(long9);press9=null}
+nav.addEventListener('pointermove',e=>{if(press9&&Math.hypot(e.clientX-press9[0],e.clientY-press9[1])>12)cancel9()});
+for(const ev of ['pointerup','pointercancel','pointerleave'])nav.addEventListener(ev,cancel9);
+nav.addEventListener('contextmenu',e=>e.preventDefault());
+nav.addEventListener('click',e=>{if(Date.now()<prevent9){e.preventDefault();e.stopPropagation()}},true);
+function action9(op,id,text){
+ switch(op){
+ case 'step9':{
+  const el=Array.from(view.querySelectorAll('.jobedit')).find(f=>f.dataset.id===id)?.querySelector('[type=text]');
+  if(el){el.focus();el.scrollIntoView({block:'center'})}break
+ }
+ case 'morning9':profile('plan','task-'+id,{...planOf(id),due:dayAt42(dayKey(),1),time:'10:00',alarm:'0',follow:'once'});break;
+ case 'tip9':taskSheet5(text);break;
+ case 'watch9':{
+  watchTime9=Number(id);
+  const box=view.querySelector('#fits9');
+  if(box){box.innerHTML=fits9(state.anime||[]);for(const b of box.closest('details').querySelectorAll('[data-act=watch9]'))b.classList.toggle('chosen',b.dataset.id===id)}
+  break
+ }
+ case 'news9':openPage('Лента');desk=id;category='';feedOrder=null;feedLimit=12;render();break;
+ case 'anime9':openPage('Аниме');trackerId='';animeTab=id;render();break;
+ case 'alarms9':agenda='Напоминания';openPage('Дела');render();break;
+ case 'diagnose9':diagnose9();break;
+ default:return false
+ }
+ return true
+}
+let diagnostic9='';
+async function diagnose9(){
+ diagnostic9='Проверяю…';render();
+ const started=performance.now();
+ try{
+  if(!navigator.onLine)throw Error('offline');
+  await post({op:'state'});
+  diagnostic9='Облако отвечает · '+Math.round(performance.now()-started)+' мс'
+ }catch(e){diagnostic9=!navigator.onLine?'Нет сети на устройстве.':e.status===403?'Сеанс Telegram истёк. Открой приложение заново.':e.name==='AbortError'?'Ответ задерживается. Проверь сеть или VPN.':'Не удалось связаться с облаком.'}
+ if(page==='Подключение')render()
+}
+function connection9(){
+ const age=Math.max(0,Math.floor((Date.now()-(state.sourceStamp||state.cloudStamp||0))/60000));
+ return '<p>На устройстве · '+edits.filter(t=>!t.ack&&!t.failed).length+' изменений. В облаке ждут ПК · '+Number(state.pendingPC||0)+'</p>'+
+ '<p>'+(!state.sourceStamp&&!state.cloudStamp?'Нет сводки.':age>12?'ПК давно не обновлял данные. Напоминания Telegram могут задержаться.':'Последняя сводка ПК · '+age+' мин назад')+'</p>'+
+ '<p>Дела и заметки синхронизируются через облако. Рассылка и сбор новостей требуют включённого ПК.</p>'+btn('Проверить соединение','diagnose9')+'<p role="status">'+esc(diagnostic9)+'</p>'
+}
+function prefetch9(){
+ if(!fastEdits||navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType||''))return false;
+ const n=read(prefix+'.visits9',{});
+ return state.news?.length===12&&((n['Лента']||0)+(n['Игры']||0)>=2)
+}
+function warm9(){
+ if(document.hidden||!fastEdits||navigator.connection?.saveData)return;
+ const n=read(prefix+'.visits9',{});
+ if(n['Аниме']>=2){
+  const urls=(state.anime||[]).slice(0,3).map(x=>animeMeta.get('posters:')?.[x.slug]||x.poster);
+  for(const url of urls)if(/^https:\/\//i.test(url||'')){
+   const img=new Image();img.referrerPolicy='no-referrer';img.fetchPriority='low';img.src=url
+  }
+ }
+ if(n['Дела']>=2)for(const m of Object.values(bucket('memo')).slice(0,4)){
+  if(m.thumb?.startsWith('data:image/jpeg;base64,')){const img=new Image();img.src=m.thumb}
+ }
+}
+if(window.requestIdleCallback)requestIdleCallback(warm9,{timeout:3000});else setTimeout(warm9,1600);
 
 /* Mini App workspaces: private project lists, weather and notification inbox. */
 const workspaceKinds={Проекты:'project',Идеи:'idea',Подборки:'collection'};
