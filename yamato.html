@@ -1,5 +1,30 @@
 <!doctype html>
-<html lang="ru" data-assistant="off" data-type="software"><head><meta name="referrer" content="no-referrer"><link rel="preconnect" href="https://yamato-sync.yamato-46e25dbf.workers.dev/" crossorigin>
+<html lang="ru" data-assistant="off" data-type="software"><head><meta name="referrer" content="no-referrer"><link rel="preconnect" href="https://yamato-sync.yamato-46e25dbf.workers.dev/" crossorigin><script>// Begin a read while HTML, styles and the Telegram SDK are still arriving.
+// Only use the fixed Worker origin. Never forward Telegram data to a query URL.
+(()=>{
+ const base='https://yamato-sync.yamato-46e25dbf.workers.dev/';
+ const q=new URLSearchParams(location.search);
+ const raw=new URLSearchParams(location.hash.slice(1)).get('tgWebAppData');
+ if(!raw||q.get('api')!==base||navigator.onLine===false)return;
+ const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),8000);
+ const promise=(async()=>{
+  const key=await crypto.subtle.importKey('raw',decode('BII0KiwLmAueeKVzH8hCvhzA0RRbecGaRj0raUOxOXgT277fuyfFgAjOfzAj+FXcOGXzuXHrKIVxDteFSF+9l7c='),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+  if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,decode(q.get('sig')),new TextEncoder().encode(base)))return null;
+  const user=JSON.parse(new URLSearchParams(raw).get('user')||'null');
+  let stamp;
+  try{
+   const cache=user?.id&&JSON.parse(localStorage.getItem('v21.'+user.id));
+   if(Array.isArray(cache?.news)&&cache.newsRevision&&cache.notes)stamp=cache.cloudStamp
+  }catch{}
+  const response=await fetch(base+'api',{method:'POST',body:raw+'\n'+JSON.stringify({op:'state',paged:true,knownStamp:stamp}),
+   credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:controller.signal});
+  return response
+ })().catch(()=>null).finally(()=>clearTimeout(timer));
+ window.yamatoInitial={raw,promise,controller}
+})();
+</script>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="page-type" content="software"><meta name="site-kind" content="software">
 <title>Мой день</title><meta name="theme-color" content="#141416">
@@ -4873,12 +4898,24 @@ async function request(data,signal){
    :{headers:{'Content-Type':'application/json','X-Telegram':launch},body:json};
   return fetch(endpoint,{method:'POST',...wire,signal,cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'})
  };
- let res=await send({...data,knownNews,paged:true,requestId});
+ const cached=state;
+ const knownStamp=cloud&&data.op==='state'&&knownNews&&Array.isArray(cached.notes)?cached.cloudStamp:undefined;
+ const early=window.yamatoInitial;
+ let res;
+ if(early){
+  delete window.yamatoInitial;
+  if(cloud&&data.op==='state'&&launch===early.raw){
+   signal.addEventListener('abort',()=>early.controller.abort(),{once:true});
+   res=await early.promise;
+   if(signal.aborted)throw new DOMException('Timeout','AbortError')
+  }else early.controller.abort()
+ }
+ if(!res)res=await send({...data,knownNews,knownStamp,paged:true,requestId,wait:cloud});
  for(let i=0;cloud&&res.status===202;i++){
   await res.text();
   await new Promise(resolve=>setTimeout(resolve,Math.min(1800,700+250*i)));
   if(signal.aborted)throw new DOMException('Timeout','AbortError');
-  res=await send({op:'result',requestId})
+  res=await send({op:'result',requestId,wait:true})
  }
  if(cloud&&res.status===409)throw new PanelError('Ноутбук не подтвердил изменение. Обнови данные перед повтором.',409);
  if(res.status===429){
@@ -4892,6 +4929,13 @@ async function request(data,signal){
  if(!res.ok)throw new PanelError('Сервер временно недоступен · '+res.status,res.status);
  if(!/json/i.test(res.headers.get('content-type')||''))throw new PanelError('Вместо данных пришла веб-страница. Открой новую панель из меню.',502);
  const result=await res.json();
+ if(cloud&&result.unchanged){
+  if(knownStamp===result.cloudStamp&&cached.newsRevision)return cached;
+  const fresh=await send({op:'state',paged:true});
+  if(!fresh.ok)throw new PanelError('Не удалось обновить сводку.',fresh.status);
+  return fresh.json()
+ }
+ if(cloud&&result.newsRevision&&result.newsRevision===knownNews&&cachedNews.length>result.news?.length)result.news=cachedNews;
  if(cloud&&Array.isArray(result.notes)&&!result.cloudStamp)result.cloudStamp=Date.now();
  if(result.news===null&&result.newsRevision&&result.newsRevision===knownNews){
   result.news=state.newsRevision===knownNews?state.news:cachedNews
