@@ -613,7 +613,7 @@ body .title button,body .connection button{background:transparent}
 body :is(.entry5,.icon5,.quick5 button,#add5,nav) svg,body nav button:last-child svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
 body nav{background:var(--paper);border:1px solid var(--line)}
 body nav button{background:transparent;color:var(--muted);min-width:0}
-body nav button[aria-current=true]{color:var(--a);background:var(--soft);border-radius:18px}
+body nav button[aria-current=true]{color:var(--a);background:transparent;font-weight:600}
 nav button span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body main{padding-bottom:calc(174px + env(safe-area-inset-bottom))}
 body #add5{position:fixed;z-index:6;right:max(16px,calc((100vw - 790px)/2));bottom:calc(90px + env(safe-area-inset-bottom));width:50px;height:50px;border-radius:50%;padding:0;box-shadow:0 4px 16px #0003}
@@ -683,10 +683,14 @@ body.reading #view>.switch button.chosen,body.reading .feedtools button{color:va
 body .sheet42{--a:inherit;background:var(--paper);color:var(--fg)}
 body .sheet42 :is(input:not([type=checkbox]),select),body #voiceCalendar,body .shelfHead select{background:var(--raised);color:var(--fg)}
 html[data-palette=daylight] :is(.press-home small,.byline span,.press-reader .byline span,.memoCard small){color:var(--a)}
-html[data-palette=daylight] :is(.press-tags button,.filmNav button,.reader-actions button,.reader-nav button,.sheet42 button,.feedtools button):not(.chosen,.primary){background:var(--raised);color:var(--fg)}
+html[data-palette=daylight] :is(.press-tags button,.reader-actions button,.reader-nav button,.sheet42 button,.feedtools button):not(.chosen,.primary){background:var(--raised);color:var(--fg)}
 html[data-palette=daylight] body .sheet42 :is(p,small,label,span),html[data-palette=daylight] .press-reader .byline time{color:var(--fg)}
 body .person5:active,body .entry5:active,body .quick5 button:active{background:var(--soft)}
 
+
+body nav button,body .filmNav button{-webkit-tap-highlight-color:transparent}
+body .filmNav button{background:transparent;color:var(--muted);border-bottom-width:2px}
+body .filmNav button.chosen{background:transparent;color:var(--a);border-bottom-color:currentColor;font-weight:600}
 
 /* Night reading and one-handed navigation */
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;letter-spacing:-.012em}
