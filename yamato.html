@@ -4574,12 +4574,28 @@ const queries=new Map();
 const tab=(label,action,current)=>btn(label,action,label,'',current===label?'chosen':'');
 const tabs=(labels,action,current)=>'<div class="switch">'+labels.map(t=>tab(t,action,current)).join('')+'</div>';
 
+const minskDate=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Minsk',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 function dateLabel(value){
  const d=new Date(typeof value==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(value)?value+'+03:00':value);
- return value&&!isNaN(d)?d.toLocaleString('ru-RU',{timeZone:'Europe/Minsk',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''
+ return value&&!isNaN(d)?minskDate.format(d):''
 }
 const searchBox=label=>'<input type="search" class="find" placeholder="'+label+'" aria-label="'+label+'" value="'+esc(queries.get(page)||'')+'">';
-function searchItems(){
+function matchingStories(items){
+ const q=(queries.get(page)||'').trim().toLowerCase();
+ return q?items.filter(x=>[x.title,x.source,x.summary,x.topic].join(' ').toLowerCase().includes(q)):items
+}
+function searchItems(input=false){
+ if(input&&editionPage()){
+  feedLimit=12;
+  const matches=matchingStories(editionItems(state.news||[]));
+  const cards=view.querySelector('.story-results');
+  if(cards){
+   cards.innerHTML=articles(matches.slice(0,feedLimit))+feedFooter(matches.length);
+   const count=view.querySelector('.edition small');
+   if(count)count.textContent=newsEditionStatus()+' · '+matches.length;
+   watchFeedEnd();observePress()
+  }
+ }
  const q=(queries.get(page)||'').toLowerCase().trim();
  const items=[...view.querySelectorAll('article')];
  for(const item of items)item.hidden=!(item.dataset.search||item.textContent).toLowerCase().includes(q);
@@ -4646,9 +4662,8 @@ function articles(items,offset=0){return pressCards(items,offset)}
 function feed(news){
  const isGames=page==='Игры';
  const list=isGames?news.filter(x=>games.test(x.topic+' '+x.title)):news;
- const filtered=editionItems(news);
- const searching=Boolean((queries.get(page)||"").trim());
- const visible=searching||toolsOpen?filtered:filtered.slice(0,feedLimit);
+ const filtered=matchingStories(editionItems(news));
+ const visible=filtered.slice(0,feedLimit);
  const selected=state.frequencies?.find(x=>x.name===category)?.frequency||'normal';
  const tags=[...new Set(list.map(x=>x.topic))];
  let h=(isGames?'':tabs(['Для тебя','Новые','По дате','Подписки','История'],'desk',desk))+'<div class="feedtools">'+btn(toolsOpen?'Закрыть фильтры':'Поиск и фильтры','tools')+go('Закладки · '+Object.keys(state.saved||{}).length,'Закладки')+'</div>';
@@ -4662,7 +4677,7 @@ function feed(news){
  }
  if(isGames)h+=tabs(['Все','Патчи','Релизы','События'],'games',gameType);
  if(category||unread||russian||newsSource||newsPeriod!==newsPeriods[0]||queries.get(page))h+='<div class="row"><small>'+esc([topicName(category),newsSource,newsPeriod!==newsPeriods[0]?newsPeriod:"",unread?'Новые':'',russian?'На русском':'',queries.get(page)].filter(Boolean).join(' · '))+'</small>'+btn('Сбросить','reset')+'</div>';
- return h+'<div class="edition"><small>'+esc(newsEditionStatus())+' · '+filtered.length+'</small>'+(!isGames&&desk==='Для тебя'&&filtered.length>1?btn('Другая подборка','newPicks'):'')+'</div>'+'<div class="feed-live-note" aria-live="polite">'+(editionQueued?btn('Есть новые материалы','acceptEdition'):'')+'</div>'+moreStatus()+articles(visible)+(searching||toolsOpen?'':feedFooter(filtered.length))
+ return h+'<div class="edition"><small>'+esc(newsEditionStatus())+' · '+filtered.length+'</small>'+(!isGames&&desk==='Для тебя'&&filtered.length>1?btn('Другая подборка','newPicks'):'')+'</div>'+'<div class="feed-live-note" aria-live="polite">'+(editionQueued?btn('Есть новые материалы','acceptEdition'):'')+'</div>'+moreStatus()+'<div class="story-results" style="display:contents">'+articles(visible)+feedFooter(filtered.length)+'</div>'
 }
 view.addEventListener('load',e=>{if(e.target.matches('.headline img'))e.target.classList.add('loaded')},true);
 view.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.remove()},true);
@@ -4794,7 +4809,7 @@ const drafts=new Map();
 view.addEventListener('input',e=>{
  if(e.target.matches('.find')){
   queries.set(page,e.target.value);
-  searchItems();return
+  searchItems(true);return
  }
  const f=e.target.form;
  if(f&&f.dataset.op!=='editPlan'&&e.target.type==='text')drafts.set(f.dataset.op+':'+f.dataset.id,e.target.value)
@@ -4802,6 +4817,7 @@ view.addEventListener('input',e=>{
 
 
 function render(){
+ overlayEdits();
  drawHeader();nav5();quickAdd5();
  let w=state.weather,news=state.news||[],s=state.settings||{},a=state.anime||[],tasks=notes('task');
  const cloudAge=state.cloudStamp?Math.floor((Date.now()-state.cloudStamp)/60000):0;
@@ -4848,7 +4864,7 @@ function render(){
   if(value!==undefined&&f.dataset.op!=='editPlan')f.querySelector('input').value=value
  }
  const input6=view.querySelector('[data-op=task] input');if(input6?.value)hint6(input6);
- notice.textContent=error||storageWarning||(refreshingSnapshot?'':busy?'Подожди немного…':connected?'':'Без связи доступны сохранённые данные и новые дела.');
+ notice.textContent=error||storageWarning||editStatus()||(refreshingSnapshot?'':busy?'Подожди немного…':connected?'':'Без связи доступны сохранённые данные и новые дела.');
  if(!error&&!busy&&page==='Аниме'&&undoEpisode){
    notice.innerHTML='Отмечено · '+(undoEpisode.now+(undoEpisode.extra?.length||0))+' из '+undoEpisode.total+btn('Отменить','undoEpisode')
  }else if(!error&&!busy&&undoHide&&['Лента','Игры','Сегодня'].includes(page)){
@@ -4891,7 +4907,7 @@ async function request(data,signal){
  const cachedNews=state.news,knownNews=Array.isArray(cachedNews)?state.newsRevision:undefined;
  const endpoint=await apiEndpoint();
  const cloud=endpoint===cloudBase+'api';
- const requestId=cloud?(data.op==='task'?data.id:uid()):undefined;
+ const requestId=cloud?(data.requestId||(data.op==='task'?data.id:uid())):undefined;
  const send=payload=>{
   const json=JSON.stringify(payload);
   const wire=pagesPublicKey?{headers:{'Content-Type':'text/plain;charset=UTF-8'},body:launch+'\n'+json}
@@ -4899,7 +4915,7 @@ async function request(data,signal){
   return fetch(endpoint,{method:'POST',...wire,signal,cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'})
  };
  const cached=state;
- const knownStamp=cloud&&data.op==='state'&&knownNews&&Array.isArray(cached.notes)?cached.cloudStamp:undefined;
+ const knownStamp=cloud&&data.op==='state'&&knownNews&&Array.isArray(cached.notes)&&!edits.some(t=>t.failed)?cached.cloudStamp:undefined;
  const early=window.yamatoInitial;
  let res;
  if(early){
@@ -4929,6 +4945,7 @@ async function request(data,signal){
  if(!res.ok)throw new PanelError('Сервер временно недоступен · '+res.status,res.status);
  if(!/json/i.test(res.headers.get('content-type')||''))throw new PanelError('Вместо данных пришла веб-страница. Открой новую панель из меню.',502);
  const result=await res.json();
+ if(cloud&&data.op==='state'&&!result.unchanged)reconcileEdits(result);
  if(cloud&&result.unchanged){
   if(knownStamp===result.cloudStamp&&cached.newsRevision)return cached;
   const fresh=await send({op:'state',paged:true});
@@ -5101,6 +5118,14 @@ document.onclick=e=>{
  }
  const b=e.target.closest('button[data-act]');if(!b)return;
  const {act:op,id,text}=b.dataset;
+ if(fastEdits&&['save','unsave','frequency'].includes(op))return submitEdit({op,id,text});
+ if(fastEdits&&op==='refresh_news'&&editionPage()&&connected){
+  if(editionQueued){acceptEdition();return}
+  if(editionInFlight){notice.textContent='Лента уже обновляется.';return}
+  nextPicks();feedOrder=null;feedLimit=12;editionNext=0;
+  render();notice.textContent='Подборка обновлена. Проверяю источники…';
+  tickEdition();return
+ }
  if(['Аниме','Дела'].includes(page))tap42();
  if(['animeTab','animeShelf','animeLayout','animeClose','animeDetail','animeRetry','animeAdd','animeMute'].includes(op))return animeAction(op,id);
  if(op==='nextNews'){pagingError='';render();return}
@@ -5154,7 +5179,7 @@ document.onclick=e=>{
   return
  }
  if(op==='undoHide'){library.hidden=library.hidden.filter(k=>k!==undoHide);undoHide=null;write(prefix+'.library',library);return render()}
- if(op==='tools'){toolsOpen=!toolsOpen;return render()}
+ if(op==='tools'){toolsOpen=!toolsOpen;feedLimit=12;return render()}
  if(op==='games'){gameType=id;return render()}
  if(op==='unread'){unread=!unread;return render()}
  if(op==='ru'){russian=!russian;return render()}
@@ -5627,7 +5652,7 @@ function watchFeedEnd(){
 }
 function appendEdition(footer=view.querySelector('.feed-more')){
  if(busy||!editionPage()||!footer?.isConnected)return;
- const retained=editionItems(state.news||[]);
+ const retained=matchingStories(editionItems(state.news||[]));
  const shown=new Set([...view.querySelectorAll('.dispatch')].map(x=>x.dataset.key));
  const more=retained.filter(x=>!shown.has(x.key));
  const start=shown.size;
@@ -5694,8 +5719,14 @@ async function tickEdition(){
    const note=view.querySelector('.feed-live-note');
    if(note){note.innerHTML=editionQueued?btn('Есть новые материалы','acceptEdition'):'';}
   }
- }catch{editionNext=Date.now()+30000}
- finally{editionInFlight=false;planEdition(state.updating?3500:editionQueued?5000:Math.max(1000,editionNext-Date.now()))}
+ }catch{
+  editionNext=Date.now()+30000;
+  if(notice.textContent==='Подборка обновлена. Проверяю источники…')notice.textContent='Источники пока недоступны. Показываю сохранённое.'
+ }
+ finally{
+  if(notice.textContent==='Подборка обновлена. Проверяю источники…'||notice.textContent==='Лента уже обновляется.')notice.textContent=editStatus();
+  editionInFlight=false;planEdition(state.updating?3500:editionQueued?5000:Math.max(1000,editionNext-Date.now()))
+ }
 }
 
 
@@ -5714,7 +5745,12 @@ const glyph=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+glyphs[k]
 const bucket=k=>state.extra?.[k]||{};
 const dayKey=(ms=Date.now())=>new Date(ms+10800000).toISOString().slice(0,10);
 const section=(title,action)=>'<div class="sectionhead"><h2>'+esc(title)+'</h2>'+action+'</div>';
-const profile=(kind,id,value)=>{if(!busy&&connected)return run({op:'profile_item',kind,id,value});notice.textContent=busy?'Дождись обновления.':'Для сохранения нужна связь с сервером.'};
+const profile=(kind,id,value)=>{
+ const data={op:'profile_item',kind,id,value};
+ if(fastEdits&&['bookmark','rule','favorite'].includes(kind))return submitEdit(data);
+ if(!busy&&connected)return run(data);
+ notice.textContent=busy?'Дождись обновления.':'Для сохранения нужна связь с сервером.'
+};
 const persist=()=>write(displayKey,options);
 function drawHeader(){
  const unread=inboxEvents().filter(x=>!x[4]).length;
@@ -6129,7 +6165,7 @@ function pressAction(op,id){
 view.addEventListener('change',e=>{
  const key=e.target.dataset.folder;
  if(key&&folders.slice(1).includes(e.target.value)){
-  if(!connected||busy){e.target.value=folderFor(key);notice.textContent='Для смены папки нужна связь.';return}
+  if(!fastEdits&&(!connected||busy)){e.target.value=folderFor(key);notice.textContent='Для смены папки нужна связь.';return}
   profile('bookmark',key,{...bucket('bookmark')[key],folder:e.target.value});
  }
 });
@@ -6270,6 +6306,8 @@ async function editMemo(id){
  memoMessage='';
  const draft=memoDraft={title:'',body:'',folder:memoFolder,color:memoColors[0],...m,image:[],loading:!!m?.photo,id:id||uid()};
  render();scrollTo(0,0);
+ const localPhoto=edits.slice().reverse().find(t=>t.data.op==='memo'&&t.data.id===id&&t.data.photo);
+ if(localPhoto){draft.image=localPhoto.data.photo;draft.loading=false;showPhoto();return}
  if(m?.photo&&connected){
   try{const r=await post({op:'resource',resource:'photo41',id});if(memoDraft===draft&&!draft.changedPhoto){draft.image=Array.isArray(r.data)?r.data:[r.data].filter(Boolean);draft.loading=false;showPhoto()}}catch{}
  }
@@ -6290,12 +6328,18 @@ async function attachPhoto(file){
 }
 async function saveMemo(remove=false){
  const m=memoDraft;
- if(!m||memoSaving||busy)return;
+ if(!m||memoSaving||(busy&&!fastEdits))return;
  if(photoBusy){notice.textContent='Обрабатываю фото.';return}
  if(!remove&&(m.body.length>6000||m.rich?.length>32000)){notice.textContent='Сократи текст или форматирование заметки.';return}
- if(!connected){notice.textContent='Для сохранения нужна связь. Оставь редактор открытым.';return}
+ if(!connected&&!fastEdits){notice.textContent='Для сохранения нужна связь. Оставь редактор открытым.';return}
  if(!remove&&!m.title.trim()){notice.textContent='Введи заголовок.';return}
  if(remove&&!confirm('Переместить заметку в корзину?'))return;
+ if(fastEdits){
+  const {image,photo,dirty,changedPhoto,loading,recovered,...data}=m;
+  if(!submitEdit({...data,op:'memo',remove,photo:changedPhoto?image:undefined}))return;
+  if(recovered)storeEdits(edits.filter(t=>t.requestId!==recovered));
+  memoDraft=null;memoQuery='';memoFolder=remove?'':m.folder;agenda='Заметки';render();return
+ }
  memoSaving=true;
  try{
   const {image,photo,dirty,changedPhoto,loading,...data}=m;
@@ -6686,12 +6730,18 @@ function orderedMemos(){
 }
 function bin42(){
  const trash=Object.entries(bucket('trash42'));
- return '<details class="trash42"><summary>Корзина · '+trash.length+'</summary>'+trash.map(([k,m])=>'<div class="row"><strong>'+esc(m.title)+'</strong>'+btn('Вернуть','restoreMemo',k)+'</div>').join('')+'</details>'
+ const drafts=edits.filter(t=>t.failed&&t.data.op==='memo').map(t=>btn('Черновик · '+t.value.title,'recoverMemo',t.requestId)).join('');
+ return drafts+'<details class="trash42"><summary>Корзина · '+trash.length+'</summary>'+trash.map(([k,m])=>'<div class="row"><strong>'+esc(m.title)+'</strong>'+btn('Вернуть','restoreMemo',k)+'</div>').join('')+'</details>'
 }
 function noteAction42(op,id){
  switch(op){
  case 'rich42':richCommand(id);break;
- case 'restoreMemo':run({op:'memo',restore:true,id,revision:bucket('trash42')[id].revision});break;
+ case 'recoverMemo':{
+  const t=edits.find(x=>x.requestId===id&&x.failed);if(!t)break;
+  memoDraft={...t.value,id:uid(),revision:0,recovered:id,image:t.data.photo||[],changedPhoto:!!t.data.photo,dirty:true};
+  memoMessage='Конфликт версий. Сохрани отдельную копию.';render();break
+ }
+ case 'restoreMemo':(fastEdits?submitEdit:run)({op:'memo',restore:true,id,revision:bucket('trash42')[id].revision});break;
  case 'removeImage':memoDraft.image.splice(Number(id),1);memoDraft.photo=!!memoDraft.image.length;memoDraft.dirty=memoDraft.changedPhoto=true;showPhoto();break;
  default:return false
  }
@@ -7590,6 +7640,116 @@ function action6(op,id,text){
  }
  return true
 }
+
+// Persistent, per-owner outbox. A receipt affects only its own record.
+const editsKey=prefix+'.edits1';
+const fastEdits=!!(user?.id&&launch&&pagesPublicKey&&new URLSearchParams(location.search).get('api')===cloudBase);
+let edits=fastEdits?read(editsKey,[]):[],sendingEdit=false,editTimer;
+const editKey=d=>[d.op==='profile_item'?d.kind:['save','unsave'].includes(d.op)?'saved':d.op,d.id].join(':');
+function storeEdits(next){
+ try{localStorage.setItem(editsKey,JSON.stringify(next));edits=next;return true}
+ catch{notice.textContent='На устройстве нет места. Изменение не сохранено.';return false}
+}
+function applyEdit(s,t){
+ const d=t.data,k=d.id;
+ s.extra||={};
+ if(d.op==='memo'){
+  const notes=s.extra.memo||={},trash=s.extra.trash42||={};
+  if(d.remove){trash[k]=t.value;delete notes[k]}
+  else{notes[k]=t.value;delete trash[k]}
+ }else if(d.op==='profile_item'){
+  const bucket=s.extra[d.kind]||={};
+  if(d.value==null)delete bucket[k];else bucket[k]=d.value
+ }else if(d.op==='frequency'){
+  s.frequencies=[...(s.frequencies||[]).filter(x=>x.name!==k),{name:k,frequency:d.text}]
+ }else{
+  s.saved||={};
+  if(d.op==='save')s.saved[k]=t.value;else delete s.saved[k]
+ }
+}
+function editStatus(){
+ const failed=edits.find(t=>t.failed);
+ if(failed)return failed.data.op==='memo'?'Конфликт заметки. Открой черновик в заметках.':'Изменение не принято. Обнови данные.';
+ const n=edits.filter(t=>!t.ack).length;
+ return n?'На устройстве · ожидают отправки '+n:''
+}
+function overlayEdits(){
+ if(!edits.length)return;
+ for(const t of edits)if(!t.failed)applyEdit(state,t);
+}
+function submitEdit(d){
+ let value;
+ if(d.op==='memo'){
+  const old=bucket(d.restore?'trash42':'memo')[d.id];
+  if((d.restore||d.remove)&&!old)return false;
+  value=d.remove||d.restore?{...old}:{...d,updated:new Date().toISOString(),photo:d.photo===undefined?!!old?.photo:!!d.photo.length};
+  for(const key of ['id','op','remove','restore'])delete value[key];
+  value.revision=(d.revision||0)+1
+ }else if(d.op==='save'){
+  value=state.news?.find(x=>x.key===d.id)||issue?.find(x=>x.key===d.id);
+  if(!value){notice.textContent='Публикация устарела. Обнови ленту.';return false}
+ }
+ const t={data:d,value,requestId:uid()};
+ const key=editKey(d);
+ const next=edits.filter(x=>editKey(x.data)!==key||x.failed||(!x.ack&&(x.active||d.op==='memo')));
+ if(!storeEdits([...next,t]))return false;
+ applyEdit(state,t);error='';
+ scheduleEdits(120);
+ if(d.op==='memo'&&!d.restore)return true;
+ if(editionPage()&&['save','unsave'].includes(d.op)){
+  for(const mark of view.querySelectorAll('.mark'))if(mark.dataset.id===d.id)mark.outerHTML=markStory({key:d.id});
+  const count=view.querySelector('[data-act="go"][data-id="Закладки"]');
+  if(count)count.textContent='Закладки · '+Object.keys(state.saved).length;
+  notice.textContent=editStatus()
+ }else render();
+ return true
+}
+function scheduleEdits(ms=0){
+ clearTimeout(editTimer);
+ if(fastEdits&&!sendingEdit&&edits.some(t=>!t.ack&&!t.failed))editTimer=setTimeout(flushEdits,ms)
+}
+async function flushEdits(){
+ if(sendingEdit||expired||navigator.onLine===false||document.hidden)return;
+ const t=edits.find(x=>!x.ack&&!x.failed);
+ if(!t)return;
+ sendingEdit=true;
+ t.active=true;
+ storeEdits(edits);
+ const before=editStatus();
+ let delay=0;
+ try{
+  const result=await post({...t.data,requestId:t.requestId});
+  t.ack=Date.now();
+  if(t.data.op==='memo'){
+   const confirmed=result.extra?.[t.data.remove?'trash42':'memo']?.[t.data.id];
+   if(confirmed)t.value=confirmed;
+   delete t.data.photo
+  }
+  storeEdits(edits.filter(x=>x===t||!x.ack||editKey(x.data)!==editKey(t.data)));
+  overlayEdits();cacheReadState()
+ }catch(e){
+  if(e.status===400||e.status===413){
+   for(const x of edits)if(!x.ack&&editKey(x.data)===editKey(t.data))x.failed=true;
+   storeEdits(edits);
+   if(!busy&&!memoDraft)run()
+  }else{
+   delay=15000;
+   if(e.status===403){expired=true;notice.textContent='Открой «Мой день» заново для отправки изменений.'}
+  }
+ }finally{
+  sendingEdit=false;
+  if(notice.textContent===before||!notice.textContent)notice.textContent=editStatus();
+  scheduleEdits(delay)
+ }
+}
+function reconcileEdits(snapshot){
+ if(!fastEdits||!snapshot.cloudStamp||!edits.length)return;
+ const next=edits.filter(t=>t.failed?t.data.op==='memo':!t.ack||snapshot.cloudStamp<t.ack);
+ if(next.length!==edits.length)storeEdits(next)
+}
+window.addEventListener('online',()=>scheduleEdits());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleEdits()});
+scheduleEdits(250);
 
 /* Mini App workspaces: private project lists, weather and notification inbox. */
 const workspaceKinds={Проекты:'project',Идеи:'idea',Подборки:'collection'};
