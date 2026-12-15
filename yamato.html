@@ -4779,7 +4779,9 @@ view.addEventListener('input',e=>{
 function render(){
  drawHeader();nav5();quickAdd5();
  let w=state.weather,news=state.news||[],s=state.settings||{},a=state.anime||[],tasks=notes('task');
- let h='<div class="connection"><small class="'+(connected?'ok':'')+'">'+(refreshingSnapshot?'Сохранено · обновляю…':busy?'Обновляю…':connected?'На связи':'Автономно')+'</small>'+btn('Обновить','sync')+'</div>';
+ const cloudAge=state.cloudStamp?Math.floor((Date.now()-state.cloudStamp)/60000):0;
+ const onlineLabel=cloudAge>=12?'Копия · '+cloudAge+' мин назад':state.cloudStamp?'На связи · облако':'На связи';
+ let h='<div class="connection"><small class="'+(connected?'ok':'')+'">'+(refreshingSnapshot?'Сохранено · обновляю…':busy?'Обновляю…':connected?onlineLabel:'Автономно')+'</small>'+btn('Обновить','sync')+'</div>';
  const isFeed=page==='Лента'||page==='Игры';
  document.body.classList.toggle('reading',isFeed);
  if(isFeed)h='<div class="feedhead">'+btn('←','back')+'<h1>'+ (page==='Лента'?'Новости':page) +'</h1>'+btn(state.updating?'Ищу…':'Обновить','refresh_news')+'</div>';
@@ -4860,10 +4862,23 @@ async function post(data,controller=new AbortController()){
 async function request(data,signal){
  if(!launch)throw new PanelError('Открой панель кнопкой «Мой день» в меню Telegram.',403);
  const cachedNews=state.news,knownNews=Array.isArray(cachedNews)?state.newsRevision:undefined;
- const json=JSON.stringify({...data,knownNews,paged:true});
- const wire=pagesPublicKey?{headers:{'Content-Type':'text/plain;charset=UTF-8'},body:launch+'\n'+json}
-  :{headers:{'Content-Type':'application/json','X-Telegram':launch},body:json};
- const res=await fetch(await apiEndpoint(),{method:'POST',...wire,signal,cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'});
+ const endpoint=await apiEndpoint();
+ const cloud=endpoint==='https://yamato-sync.yamato-46e25dbf.workers.dev/api';
+ const requestId=cloud?(data.op==='task'?data.id:uid()):undefined;
+ const send=payload=>{
+  const json=JSON.stringify(payload);
+  const wire=pagesPublicKey?{headers:{'Content-Type':'text/plain;charset=UTF-8'},body:launch+'\n'+json}
+   :{headers:{'Content-Type':'application/json','X-Telegram':launch},body:json};
+  return fetch(endpoint,{method:'POST',...wire,signal,cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'})
+ };
+ let res=await send({...data,knownNews,paged:true,requestId});
+ for(let i=0;cloud&&res.status===202;i++){
+  await res.text();
+  await new Promise(resolve=>setTimeout(resolve,Math.min(1800,700+250*i)));
+  if(signal.aborted)throw new DOMException('Timeout','AbortError');
+  res=await send({op:'result',requestId})
+ }
+ if(cloud&&res.status===409)throw new PanelError('Ноутбук не подтвердил изменение. Обнови данные перед повтором.',409);
  if(res.status===429){
   const seconds=Number(res.headers.get('Retry-After'))||1;
   throw new PanelError('Слишком часто. Повтори через '+seconds+' сек.',429);
