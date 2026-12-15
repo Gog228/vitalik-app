@@ -4855,13 +4855,16 @@ async function apiEndpoint(){
 }
 async function post(data){
  const controller=new AbortController();
- const timeout=setTimeout(()=>controller.abort(),['news_page','resource'].includes(data.op)?45000:20000);
+ const timeout=setTimeout(()=>controller.abort(),['state','news_page','resource'].includes(data.op)?45000:20000);
  const start=performance.now();try{const result=await request(data,controller.signal);lastLatency=Math.round(performance.now()-start);return result}finally{clearTimeout(timeout)}
 }
 async function request(data,signal){
  if(!launch)throw new PanelError('Открой панель кнопкой «Мой день» в меню Telegram.',403);
  const cachedNews=state.news,knownNews=Array.isArray(cachedNews)?state.newsRevision:undefined;
- const res=await fetch(await apiEndpoint(),{method:'POST',headers:{'Content-Type':'application/json','X-Telegram':launch},body:JSON.stringify({...data,knownNews,paged:true}),signal,cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'});
+ const json=JSON.stringify({...data,knownNews,paged:true});
+ const wire=pagesPublicKey?{headers:{'Content-Type':'text/plain;charset=UTF-8'},body:launch+'\n'+json}
+  :{headers:{'Content-Type':'application/json','X-Telegram':launch},body:json};
+ const res=await fetch(await apiEndpoint(),{method:'POST',...wire,signal,cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'});
  if(res.status===429){
   const seconds=Number(res.headers.get('Retry-After'))||1;
   throw new PanelError('Слишком часто. Повтори через '+seconds+' сек.',429);
@@ -4935,7 +4938,7 @@ async function run(data={op:'state'}, restore=null){
   else if(e.status===400||e.status===413){connected=true;error=data.op==='progress'?'Прогресс изменился. Обнови список и повтори.':e.message}
   else{
    connected=false;expired=e.status===403||e.status===404;
-   error=e.status?e.message:'Сеть недоступна. Показываю сохранённые данные.';
+   error=e.status?e.message:e.name==='AbortError'?'Сервер долго не отвечает.':e.name==='TypeError'?'Не удалось подключиться к серверу данных.':'Не удалось обработать ответ сервера.';
    if(!expired&&retries<4&&navigator.onLine!==false&&['state','task'].includes(data.op)){
     if(data.op==='state')error+=' Восстанавливаю соединение…';
     retryTimer=setTimeout(()=>{if(!document.hidden)run()},[1500,4000,10000,30000][retries++])
