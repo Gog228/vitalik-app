@@ -13,12 +13,12 @@
   const key=await crypto.subtle.importKey('raw',decode('BII0KiwLmAueeKVzH8hCvhzA0RRbecGaRj0raUOxOXgT277fuyfFgAjOfzAj+FXcOGXzuXHrKIVxDteFSF+9l7c='),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
   if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,decode(q.get('sig')),new TextEncoder().encode(base)))return null;
   const user=JSON.parse(new URLSearchParams(raw).get('user')||'null');
-  let stamp;
+  let stamp,knownNews;
   try{
    const cache=user?.id&&JSON.parse(localStorage.getItem('v21.'+user.id));
-   if(Array.isArray(cache?.news)&&cache.newsRevision&&cache.notes)stamp=cache.cloudStamp
+   if(Array.isArray(cache?.news)&&cache.newsRevision&&cache.notes){stamp=cache.cloudStamp;knownNews=cache.newsRevision}
   }catch{}
-  const response=await fetch(base+'api',{method:'POST',body:raw+'\n'+JSON.stringify({op:'state',paged:true,knownStamp:stamp}),
+  const response=await fetch(base+'api',{method:'POST',body:raw+'\n'+JSON.stringify({op:'state',paged:true,knownStamp:stamp,knownNews}),
    credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:controller.signal});
   return response
  })().catch(()=>null).finally(()=>clearTimeout(timer));
@@ -4988,18 +4988,20 @@ function cacheReadState(){
 }
 let refreshingSnapshot=false,snapshotController;
 async function syncSnapshot(){
+ if(snapshotController)return;
+ clearTimeout(retryTimer);
  const controller=snapshotController=new AbortController();
  refreshingSnapshot=true;
  try{
   const next=await post({op:'state'},controller);
   if(controller.signal.aborted)return;
   state=next;connected=true;expired=false;retries=0;lastSync=Date.now();error='';
-  cacheReadState()
+  overlayEdits();cacheReadState()
  }catch(e){
   if(snapshotController!==controller)return;
   connected=false;expired=e.status===403||e.status===404;
   error=e.status?e.message:'Нет ответа. Показываю сохранённые данные.';
-  if(!expired&&navigator.onLine!==false)retryTimer=setTimeout(()=>{if(!document.hidden)resume()},4000)
+  if(!expired&&navigator.onLine!==false&&retries<4)retryTimer=setTimeout(()=>{if(!document.hidden)resume()},[1500,4000,10000,30000][retries++])
  }finally{
   if(snapshotController===controller){
    snapshotController=null;refreshingSnapshot=false;
@@ -5019,6 +5021,14 @@ async function syncSnapshot(){
 }
 async function run(data={op:'state'}, restore=null,flushOnly=false){
  if(busy)return;
+ if(fastEdits&&data.op==='state'&&!restore&&!pending.length&&!episodeQueue.length&&
+    !expired&&navigator.onLine!==false&&state.cloudStamp&&Array.isArray(state.news)){
+  if(refreshingSnapshot)return;
+  error='';
+  const update=syncSnapshot();
+  if(!memoDraft&&!view.querySelector('form:focus-within,details[open]'))render();
+  return update
+ }
  refreshingSnapshot=false;
  snapshotController?.abort();snapshotController=null;
  /* offline-view-20261215 */
@@ -5458,7 +5468,7 @@ const animeViews=['Для тебя','Библиотека','Каталог','П�
 let animeTab='Для тебя',animeShelf='Смотрю',animeLayout='Список',trackerId='',trackerQuery='',trackerHits=[],trackerSearchState='',trackerSeq=0;
 const animeMeta=new Map(),animeLoads=new Set(),animeFailures=new Set();
 const cachedPosters=read(prefix+'.posters',null);
-if(cachedPosters?.value&&Date.now()-cachedPosters.time<21600000)animeMeta.set('posters:',cachedPosters.value);
+if(cachedPosters?.value&&Date.now()-cachedPosters.time<86400000)animeMeta.set('posters:',cachedPosters.value);
 const shelfInfo=id=>state.extra?.library?.[id]||{};
 const ownedTitle=id=>(state.anime||[]).find(x=>x.slug===id);
 const trackerStatus=id=>menuStatus(id);
