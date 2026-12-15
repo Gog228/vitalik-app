@@ -874,6 +874,36 @@ body .resume11 button:last-child{flex:0 1 auto;max-width:100%;background:transpa
 .more11>summary,.late11>summary{padding:14px 0;color:var(--muted);font-size:15px;cursor:pointer}
 .more11 .block{margin:16px 0}
 .late11>summary{color:var(--a)}
+
+.app-head .back12,.app-head .up12,body.film12 .app-head .app-brand{display:none}
+body.film12 .app-head .back12,body.film12.scrolled6 .app-head .up12{
+ display:block;min-height:44px;background:transparent;padding:4px;color:var(--a);white-space:nowrap;font-size:15px
+}
+body.film12 .app-head .back12{margin-right:auto;color:var(--fg);font-weight:600}
+body.film12 .app-head{gap:6px}
+body.film12 .app-head .up12{order:-1}
+body.film12 .app-head .back12{order:-2}
+body.film12 .detail42 .cinemaBanner{min-height:0;padding-top:0;border-radius:16px}
+body.film12 .detail42 .cinemaBanner:has(>img){padding-top:clamp(56px,19vw,112px)}
+body.film12 .detail42 .cinemaBanner>div{padding:16px}
+body.film12 .detail42 .cinemaBanner p{margin:6px 0 0}
+body.film12 #view{padding-bottom:90px;scroll-margin-top:66px}
+body.film12 .panels12 summary{scroll-margin-top:72px}
+.play12{display:flex;gap:10px;align-items:stretch}
+body .play12 a{display:grid;place-items:center;flex:1;border-radius:14px;background:var(--a);color:var(--bg);font-weight:650;text-decoration:none}
+body .play12 button{font-size:24px;text-align:center;width:48px;padding:0;color:var(--a)}
+body.film12 .progress42{background:var(--paper);padding:14px;margin:12px 0}
+body.film12 .progress42 .primary{color:var(--a);background:transparent;padding-inline:0}
+body.film12 .progress42 p{color:var(--muted);font-size:13px;margin:6px 0 0}
+body.film12 .panels12>details{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0;margin:0}
+body.film12 .panels12>details>summary{display:flex;align-items:center;justify-content:space-between;list-style:none;cursor:pointer;min-height:52px;color:var(--fg);font-size:16px;padding:0}
+.panels12 summary::-webkit-details-marker{display:none}
+.panels12>details>summary:after{content:"\203A";color:var(--muted);font-size:22px}
+.panels12>details[open]>summary:after{transform:rotate(90deg)}
+.panels12>details>div{display:grid;gap:10px;padding:0 0 16px;min-width:0;grid-template-columns:minmax(0,1fr)}
+body .panels12 .tracker-fields label{color:var(--muted)}
+body .panels12 .tracker-fields select{font-size:15px}
+.panels12>details>div>button{text-align:left;background:none;color:var(--a);padding-inline:0}
 </style></head>
 <body><main><header class="app-head"><div class="app-brand"><span><span class="accent" aria-hidden="true">✦</span> Yamato</span><time></time></div><div class="headtools"></div></header><div id="view"></div><p id="status" role="status"></p></main><nav aria-label="Разделы"></nav><button type="button" id="add5" data-act="add5" hidden aria-label="Быстро добавить"></button>
 <script>// WebView
@@ -4905,7 +4935,7 @@ function render(){
  const isFeed=page==='Лента'||page==='Игры';
  document.body.classList.toggle('reading',isFeed);
  if(isFeed)h='<div class="feedhead">'+btn('←','back')+'<h1>'+ (page==='Лента'?'Новости':page) +'</h1>'+btn(state.updating?'Ищу…':'Обновить','refresh_news')+'</div>';
- if(page==='Моё')h='';else if(page!=='Сегодня'&&!isFeed)h+='<div class="row title">'+btn('← Назад','back')+'<h1>'+esc(page)+'</h1></div>';
+ if(page==='Моё')h='';else if(page!=='Сегодня'&&!isFeed&&!(page==='Аниме'&&trackerId))h+='<div class="row title">'+btn('← Назад','back')+'<h1>'+esc(page)+'</h1></div>';
  switch(page){
  case 'Календарь':h+=calendar6();break;
  case 'Поиск':h+='<input id="global4" type="search" placeholder="Найти во всех разделах" aria-label="Общий поиск" value="'+esc(searchTerm)+'"><div class="matches">'+globalResults(searchTerm)+'</div>';break;
@@ -5618,16 +5648,23 @@ function trackerDetails(items,id){
  if(!x)return top+empty(failed?'Карточка недоступна.':connected?'Загружаю карточку…':'Карточка пока не сохранена.')+(failed?btn('Повторить','animeRetry',id):'');
  const personal=shelfInfo(id),rating=String(personal.rating??inProfile(id)?.personal??'');
  const loaded=withInfo({...own,...x});
- let out=top+'<div class="detail42">'+cinemaBanner(loaded,inProfile(id)?menuStatus(id):'YummyAnime')+animePoster(loaded)+'</div>'+
- (own?'<div class="watch42">'+link(own.watch_url||'https://old.yummyani.me/catalog/item/'+id,'Продолжить просмотр')+'</div>'+episodePanel42(own):'')+
- '<div class="row">'+btn(blocked42(loaded)?'Вернуть в подборки':'Не интересно','hideFilm',id)+btn(hasFavorite(id)?'★ В избранном':'☆ В избранное','fav4',id)+'</div>'+btn('Запланировать','planAnime5',id)+filmTools6(loaded)+similar42(loaded);
- if(loaded.description)out+='<details><summary>Описание</summary><p>'+esc(loaded.description)+'</p></details>';
- if(failed)out+=empty('Подробности временно недоступны.')+btn('Повторить','animeRetry',id);
- if(!own)return out+filmInfo(loaded,null)+link('https://old.yummyani.me/catalog/item/'+id,'Открыть на YummyAnime')+(!connected?empty('Подключись к сети, чтобы добавить тайтл.'):busy?'<p role="status">Сохраняю…</p>':btn(inProfile(id)?'Отслеживать серии в Yamato':'Добавить в библиотеку','animeAdd',id));
- out+='<div class="tracker-fields"><label>Статус<select data-anime-field="status">'+animeShelves.map(s=>'<option'+(s===trackerStatus(id)?' selected':'')+'>'+esc(s)+'</option>').join('')+'</select></label>'+
+ const fields='<div class="tracker-fields"><label>Статус<select data-anime-field="status">'+animeShelves.map(s=>'<option'+(s===trackerStatus(id)?' selected':'')+'>'+esc(s)+'</option>').join('')+'</select></label>'+
  '<label>Моя оценка<select data-anime-field="rating"><option value="">Без оценки</option>'+Array.from({length:10},(_,i)=>'<option'+(String(i+1)===rating?' selected':'')+'>'+(i+1)+'</option>').join('')+'</select></label></div>';
- out+=btn(own.muted?'Включить уведомления':'Выключить уведомления','animeMute',id);
- return out+filmInfo(loaded,own);
+ const url='https://old.yummyani.me/catalog/item/'+id;
+ const fav=hasFavorite(id);
+ const watch=own?link(own.watch_url||url,'Смотреть'):link(url,'Открыть на YummyAnime');
+ const add=own?'':!connected?empty('Подключись к сети, чтобы добавить тайтл.'):busy?'<p role="status">Сохраняю…</p>':btn(inProfile(id)?'Отслеживать серии':'Добавить в библиотеку','animeAdd',id);
+ const controls='<div class="play12">'+watch+'<button data-act="fav4" data-id="'+esc(id)+'" aria-label="'+(fav?'Убрать из избранного':'В избранное')+'" aria-pressed="'+fav+'">'+(fav?'★':'☆')+'</button></div>';
+ const about=(loaded.description?'<p>'+esc(loaded.description)+'</p>':'')+filmInfo(loaded,own,'about')+similar42(loaded)+
+  (failed?empty('Подробности временно недоступны.')+btn('Повторить','animeRetry',id):'');
+ const shelf=(own?fields:'')+btn('Запланировать','planAnime5',id)+filmTools6(loaded)+
+  btn(blocked42(loaded)?'Вернуть в подборки':'Не интересно','hideFilm',id);
+ const alerts=(own?btn(own.muted?'Включить уведомления':'Выключить уведомления','animeMute',id):'')+filmInfo(loaded,own,'alerts');
+ const active=view.querySelector('.panels12')?.dataset.slug===id?view.querySelector('.panels12>details[open]')?.dataset.panel:'';
+ const group=(key,name,body)=>'<details name="anime12" data-panel="'+key+'"'+(active===key?' open':'')+'><summary>'+name+'</summary><div>'+body+'</div></details>';
+ return top+'<div class="detail42">'+cinemaBanner({...loaded,poster:loaded.poster||titles41.get(id)?.poster},own?trackerStatus(id):inProfile(id)?menuStatus(id):'YummyAnime')+'</div>'+
+ controls+(own?episodePanel42(own):add)+'<div class="panels12" data-slug="'+esc(id)+'">'+
+ group('about','Об аниме',about)+group('list','Моя библиотека',shelf)+group('alerts',own?'Озвучка и уведомления':'Озвучка',alerts)+'</div>'
 }
 function trackerScreen(items){
  if(trackerId)return trackerDetails(items,trackerId);
@@ -5876,6 +5913,11 @@ const profile=(kind,id,value)=>{
 };
 const persist=()=>write(displayKey,options);
 function drawHeader(){
+ const detail=page==='Аниме'&&!!trackerId;
+ document.body.classList.toggle('film12',detail);
+ const header=document.querySelector('.app-head');
+ if(!header.querySelector('.back12'))header.insertAdjacentHTML('afterbegin',btn('‹ Назад','back','','','back12'));
+ if(!header.querySelector('.up12'))header.insertAdjacentHTML('beforeend',btn('Наверх ↑','top6','','','up12'));
  const unread=inboxEvents().filter(x=>!x[4]).length;
  document.querySelector('.headtools').innerHTML=[['Поиск','search'],['Уведомления','bell']].map(([name,icon])=>'<button data-act="go" data-id="'+name+'" aria-label="'+name+'">'+glyph(icon)+(icon==='bell'&&unread?'<i>'+Math.min(unread,99)+'</i>':'')+'</button>').join('');
  document.body.dataset.layout=options.layout||'Журнал';
@@ -6661,18 +6703,20 @@ function profileShelf(list){
  const extra=allSeries(list).filter(x=>!ownedTitle(x.slug)&&(animeShelf==='Все'||animeShelf==='Избранное'&&hasFavorite(x.slug)||animeShelf===menuStatus(x.slug)));
  return extra.length?'<h2>Из профиля · '+extra.length+'</h2><div class="filmGrid">'+extra.slice(0,cinemaLimit).map(x=>filmTile(x,menuStatus(x.slug))).join('')+'</div>'+(extra.length>cinemaLimit?btn('Показать ещё','filmMore'):''):'';
 }
-function filmInfo(x,own){
+function filmInfo(x,own,part='all'){
  const id=x.slug,voices=x.voices||[],wanted=bucket('settings')['voice-'+id]?.title||'';
  const options=['',...new Set([...voiceNames,...voices])];
  const order=x.order||[];
  const seconds=x.duration>0&&x.total>0?Math.round(x.duration/x.total):0;
  const played=own?viewed42(own).size:0,sub=bucket('episodeAlert')[id]?.enabled;
- return (x.studios?.length?'<p>'+esc(x.studios.join(' · '))+'</p>':'')+
+ const about=(x.studios?.length?'<p>'+esc(x.studios.join(' · '))+'</p>':'')+
  (seconds&&played?'<p>Просмотрено примерно '+Math.round(seconds*played/360)/10+' ч.</p>':'')+
- '<label class="voice41">Предпочтительная озвучка<select data-voice="'+esc(id)+'">'+options.map(v=>'<option value="'+esc(v)+'" '+(v===wanted?'selected':'')+'>'+esc(v||'Любая')+'</option>').join('')+'</select></label>'+
+ (order.length?'<details class="order41"><summary>Порядок просмотра · '+order.length+'</summary>'+order.map((a,i)=>btn((i+1)+'. '+a.title+(a.year?' · '+a.year:''),'animeDetail',a.slug,'',id===a.slug?'chosen':'')).join('')+'</details>':'');
+ if(part==='about')return about;
+ const alerts= '<label class="voice41">Предпочтительная озвучка<select data-voice="'+esc(id)+'">'+options.map(v=>'<option value="'+esc(v)+'" '+(v===wanted?'selected':'')+'>'+esc(v||'Любая')+'</option>').join('')+'</select></label>'+
  '<small>'+esc(voices.length?'По данным YummyAnime · '+voices.join(' · '):'Источник не уточнил озвучку')+'</small>'+
- (own?'<div class="row">'+btn(sub?'Отключить Telegram':'Сообщать в Telegram','filmAlert',id)+(own.muted?'<small>Сначала включи уведомления тайтла.</small>':'')+'</div>':'')+
- (order.length?'<details class="order41"><summary>Порядок просмотра · '+order.length+'</summary>'+order.map((a,i)=>btn((i+1)+'. '+a.title+(a.year?' · '+a.year:''),'animeDetail',a.slug,'',id===a.slug?'chosen':'')).join('')+'</details>':'')
+ (own?'<div class="row">'+btn(sub?'Отключить Telegram':'Сообщать в Telegram','filmAlert',id)+(own.muted?'<small>Сначала включи уведомления тайтла.</small>':'')+'</div>':'');
+ return part==='alerts'?alerts:about+alerts
 }
 function cinemaAction(op,id){
  switch(op){
@@ -7702,7 +7746,7 @@ function finishRead6(){
  write(prefix+'.library',library)
 }
 function position6(){
- const show=page!=='Сегодня'&&(scrollY>84||!!memoDraft||!!trackerId);
+ const show=!(page==='Аниме'&&trackerId)&&page!=='Сегодня'&&(scrollY>84||!!memoDraft||!!trackerId);
  if(document.body.classList.contains('scrolled6')!==(scrollY>84))document.body.classList.toggle('scrolled6',scrollY>84);
  if(dock6.hidden===show)dock6.hidden=!show
 }
