@@ -795,6 +795,15 @@ body .sheet42 label{overflow-wrap:anywhere}
 }
 @media(max-width:360px){body .new6{padding:10px}body .new6>.row button{font-size:13px}body .title h1{font-size:24px}body .job summary{padding-left:32px}}
 
+.tools8{display:flex;gap:8px;margin:0 0 12px;align-items:center}
+.tools8 button{min-width:0;min-height:42px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.tools8 button:last-child{flex:none;color:var(--a)}
+.evening8{margin-bottom:16px;padding:12px 14px;background:var(--card,#202025);border-radius:16px}
+.evening8 summary{font-weight:600;cursor:pointer}
+.evening8 button{display:block;text-align:left;width:100%;margin-top:5px;overflow-wrap:anywhere}
+nav button{position:relative}
+nav .new8{position:absolute;top:7px;left:calc(50% + 12px);width:7px;height:7px;border-radius:50%;background:var(--a)}
+.job,.dispatch{touch-action:pan-y pinch-zoom}
 </style></head>
 <body><main><header class="app-head"><div class="app-brand"><span><span class="accent" aria-hidden="true">✦</span> Yamato</span><time></time></div><div class="headtools"></div></header><div id="view"></div><p id="status" role="status"></p></main><nav aria-label="Разделы"></nav><button type="button" id="add5" data-act="add5" hidden aria-label="Быстро добавить"></button>
 <script>// WebView
@@ -4870,6 +4879,7 @@ function render(){
  }else if(!error&&!busy&&undoHide&&['Лента','Игры','Сегодня'].includes(page)){
    notice.innerHTML='Материал скрыт'+btn('Вернуть','undoHide')
  }
+ if(!error&&!busy&&!expired&&!undoHide&&!undoEpisode)undoBar8();
  if(expired&&tg?.close){
   const close=document.createElement('button');
   close.textContent='Закрыть панель';close.onclick=()=>tg.close();notice.append(close);
@@ -5086,6 +5096,7 @@ function openPage(dest,remember=true,frame=undefined){
  if(frame===undefined&&page===dest)return;
  if(memoDraft&&!leaveMemo())return;
  if(page!==dest){
+  remember8();
   finishRead6();
   trialTheme="";
   const previous=rememberPage();
@@ -5118,6 +5129,14 @@ document.onclick=e=>{
  }
  const b=e.target.closest('button[data-act]');if(!b)return;
  const {act:op,id,text}=b.dataset;
+ if(op==='continue8')return continue8();
+ if(op==='random8')return random8();
+ if(op==='undo8')return undo8(id);
+ if(sheet42.open&&b.closest('dialog'))sheet42.close();
+ if(op==='idea8'){
+  agenda='Заметки';openPage('Дела');editMemo('');
+  memoDraft.title=lastPick8;memoDraft.dirty=true;planDraft7();render();return
+ }
  if(fastEdits&&['save','unsave','frequency','done'].includes(op))return submitEdit({op,id,text});
  if(op==='read_events')write(prefix+'.voices7',read(prefix+'.voices7',[]).map(e=>e.map((x,i)=>i===4?true:x)));
  if(fastEdits&&op==='refresh_news'&&editionPage()&&connected){
@@ -5790,7 +5809,7 @@ function dashboard(w,anime,news,stories,schedule){
  highlights.length?section('Скидки Steam',go('Магазин','Игроцентр'))+highlights.map(x=>'<div class="row">'+link(x.url,x.title)+'<strong>−'+Number(x.discount)+'%</strong></div>').join(''):''
  ];
  const sections=blockOrder().filter(i=>!(options.off||[]).includes(i)&&content[i]);
- return '<div class="sectionhead welcome"><h1>'+greet+', '+esc(displayName())+'</h1>'+go('Настроить','Главная: блоки')+'</div><div class="dashboard">'+(sections.length?sections.map(i=>'<section class="block b'+i+'">'+content[i]+'</section>').join(''):empty('В выбранных блоках пока нет данных.'))+'</div>';
+ return '<div class="sectionhead welcome"><h1>'+greet+', '+esc(displayName())+'</h1>'+go('Настроить','Главная: блоки')+'</div>'+home8(hour)+'<div class="dashboard">'+(sections.length?sections.map(i=>'<section class="block b'+i+'">'+content[i]+'</section>').join(''):empty('В выбранных блоках пока нет данных.'))+'</div>';
 }
 function globalResults(q){
  const term=q.toLocaleLowerCase('ru').trim();
@@ -6115,6 +6134,7 @@ function startReader(key){
  }
  const q=(queries.get(page)||'').toLowerCase().trim();
  issue=list.filter(x=>x.key===key||!q||[x.title,x.source,x.summary,x.topic].join(' ').toLowerCase().includes(q));
+ if(editionPage()&&!issue.some(x=>x.key===key)&&restored8.some(x=>x.key===key))issue=restored8;
  cursor=issue.findIndex(x=>x.key===key);
  if(cursor<0){notice.textContent='Материал уже исчез из подборки. Обнови ленту.';return}
  returnOrder=feedOrder;
@@ -7066,7 +7086,7 @@ function nav5(){
  const markup=routes.map(x=>{
   const [label,k]=routes5[x],parent=page==='Чтение'?readerOrigin:page;
   const active=parent===x||x==='Моё'&&!routes.includes(parent);
-  return '<button data-act="go" data-id="'+x+'" aria-current="'+active+'">'+glyph(k)+'<span>'+label+'</span></button>'
+  return '<button data-act="go" data-id="'+x+'" aria-current="'+active+'">'+glyph(k)+dot8(x,active)+'<span>'+label+'</span></button>'
  }).join('');
  if(nav.innerHTML!==markup)nav.innerHTML=markup;
  document.body.dataset.scale=options.scale||'Обычный';
@@ -7722,6 +7742,10 @@ function overlayEdits(){
  for(const t of edits)if(!t.failed)applyEdit(state,t);
 }
 function submitEdit(d){
+ if(d.op==='memo'&&d.restore){
+  const pendingDelete=edits.find(x=>x.data.id===d.id&&x.data.remove&&x.until>Date.now()&&!x.active);
+  if(pendingDelete){undo8(pendingDelete.requestId);return true}
+ }
  let value;
  if(d.op==='memo'){
   const old=bucket(d.restore?'trash42':'memo')[d.id];
@@ -7734,6 +7758,11 @@ function submitEdit(d){
   if(!value){notice.textContent='Публикация устарела. Обнови ленту.';return false}
  }
  const t={data:d,value,requestId:uid()};
+ if(d.op==='done'||(d.op==='memo'&&d.remove)){
+  t.previous=d.op==='done'?notes('task').find(n=>String(n[0])===d.id):bucket('memo')[d.id];
+  if(!t.previous)return false;
+  t.until=Date.now()+7000
+ }
  const key=editKey(d);
  const next=edits.filter(x=>editKey(x.data)!==key||x.failed||(!x.ack&&(x.active||d.op==='memo')));
  if(!storeEdits([...next,t]))return false;
@@ -7754,8 +7783,11 @@ function scheduleEdits(ms=0){
 }
 async function flushEdits(){
  if(sendingEdit||expired||navigator.onLine===false||document.hidden)return;
- const t=edits.find(x=>!x.ack&&!x.failed);
+ const pendingEdits=edits.filter(x=>!x.ack&&!x.failed);
+ const t=pendingEdits.find((x,i)=>!(x.until>Date.now())&&
+  !pendingEdits.slice(0,i).some(prior=>editKey(prior.data)===editKey(x.data)))||pendingEdits[0];
  if(!t)return;
+ if(t.until>Date.now()){scheduleEdits(t.until-Date.now()+5);return}
  sendingEdit=true;
  t.active=true;
  storeEdits(edits);
@@ -7930,6 +7962,136 @@ function checkVoice7(){
  loadAnimeMeta('title',id)
 }
 
+// Lightweight navigation aids. Only temporary caches are aged out.
+const resumeKey8=prefix+'.continue8',seenKey8=prefix+'.visited8';
+let resume8=read(resumeKey8,null),visited8=read(seenKey8,{}),swipe8=null,holdTimer8,restored8=[];
+const allowed8=['Дела','Лента','Игры','Аниме','Закладки','Чтение','Игроцентр','Календарь','Погода','Проекты'];
+function trim8(){
+ if(!user?.id)return;
+ const now=Date.now();
+ for(const [key,field,ttl] of [[catalogKey7,'time',86400000],[prefix+'.posters','time',21600000],[steamKey,'stamp',7*86400000],[forecastKey,'stamp',2*86400000],[resumeKey8,'time',7*86400000]]){
+  const entry=read(key,null);
+  if(entry&&Number(entry[field])*(field==='stamp'?1000:1)<now-ttl){
+   try{localStorage.removeItem(key)}catch{}
+   if(key===resumeKey8)resume8=null
+  }
+ }
+ exposures=Object.fromEntries(Object.entries(exposures).filter(([,time])=>time>now-36*3600000));
+ write(prefix+'.shown',exposures)
+}
+function remember8(){
+ if(!user?.id||!allowed8.includes(page)||memoDraft)return;
+ const frame=rememberPage(),article=page==='Чтение'?issue[cursor]:null;
+ if(page==='Чтение'&&!article)return;
+ const keys=editionPage()?[...view.querySelectorAll('.dispatch')].map(x=>x.dataset.key):[];
+ const records=keys.length?new Map([...restored8,...(state.news||[])].map(x=>[x.key,x])):null;
+ const stories=keys.map(k=>records.get(k)).filter(Boolean).slice(0,220);
+ const data={frame,time:Date.now(),article,stories,animeTab,agenda,query:queries.get(page)||''};
+ try{localStorage.setItem(resumeKey8,JSON.stringify(data));resume8=data}catch{}
+}
+window.addEventListener('pagehide',remember8);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)remember8()});
+function continue8(){
+ if(!resume8)return;
+ const {frame,article,stories}=resume8;
+ if(!allowed8.includes(frame?.page))return;
+ if(frame.page==='Чтение'&&article){
+  issue=[article];cursor=0;readerOrigin='Сегодня';returnOrder=null
+ }
+ if(frame.page==='Дела')agenda=resume8.agenda||'Задачи';
+ if(frame.page==='Аниме')animeTab=resume8.animeTab||'Для тебя';
+ if(['Лента','Игры'].includes(frame.page)&&stories?.length){
+  const map=new Map((state.news||[]).map(x=>[x.key,x]));
+  const retained=stories.map(x=>map.get(x.key)||x).filter(x=>!library.hidden.includes(x.key)&&!(options.muted||[]).includes(x.source));
+  queries.set(frame.page,resume8.query||'');
+  // Keep the live issue intact. Rebuild the saved viewport independently.
+  openPage(frame.page,true,frame);
+  restored8=retained;
+  const box=view.querySelector('.story-results');
+  if(box){
+   feedOrder={signature:issueSignature(normalizeNews(state.news||[])),rank:new Map(retained.map((x,i)=>[x.key,i]))};
+   const unseen=matchingStories(editionItems(state.news||[])).filter(x=>!feedOrder.rank.has(x.key));
+   box.innerHTML=articles(retained)+feedFooter(retained.length+unseen.length);
+   watchFeedEnd();observePress()
+  }
+ }else openPage(frame.page,true,frame);
+ requestAnimationFrame(()=>scrollTo(0,Math.max(0,frame.y||0)))
+}
+function sectionStamp8(dest){
+ if(dest==='Лента')return state.newsRevision||state.newsStamp;
+ if(dest==='Аниме')return (state.anime||[]).filter(x=>!x.muted&&x.aired_episodes>x.watched).map(x=>x.slug+'-'+x.aired_episodes).sort().join('|');
+ if(dest==='Дела')return sortedJobs().filter(([id])=>planOf(id).due&&planOf(id).due<=dayKey()).map(x=>x[0]).sort().join('|')||'';
+ return ''
+}
+function dot8(dest,active){
+ const value=sectionStamp8(dest);
+ if(!value)return '';
+ if(active&&visited8[dest]!==value){visited8[dest]=value;write(seenKey8,visited8)}
+ return !active&&visited8[dest]!==value?'<i class="new8" aria-label="Есть обновления"></i>':''
+}
+function evening8(){
+ const tomorrow=dayAt42(dayKey(),1);
+ const list=sortedJobs(),today=list.filter(([id])=>!planOf(id).due||planOf(id).due<=dayKey());
+ const next=list.filter(([id])=>planOf(id).due===tomorrow);
+ const shows=(state.anime||[]).filter(x=>!x.muted&&x.aired_episodes>x.watched&&menuStatus(x.slug)==='Смотрю');
+ const stories=curated(normalizeNews(state.news||[]).filter(x=>!wasRead(x)&&!(options.muted||[]).includes(x.source))).slice(0,3);
+ const jobs=(label,rows)=>rows.length?'<h3>'+label+'</h3>'+rows.slice(0,4).map(([id,,title])=>btn([planOf(id).time,title].filter(Boolean).join(' · '),'job5',id)).join(''):'';
+ return '<details class="evening8"><summary>Итоги дня · осталось '+today.length+' · завтра '+next.length+'</summary>'+
+ jobs('Не завершено',today)+jobs('Завтра',next)+(shows.length?'<h3>Можно посмотреть</h3>'+shows.slice(0,3).map(x=>btn(x.title+' · '+(x.aired_episodes-x.watched)+' нов.','series7',x.slug)).join(''):'')+
+ (stories.length?'<h3>Пропустил в ленте</h3>'+stories.map(x=>btn(x.title,'story7',x.key)).join(''):'')+
+ (!today.length&&!next.length&&!shows.length&&!stories.length?'<p>На сегодня всё.</p>':'')+'</details>'
+}
+function home8(hour){
+ const frame=resume8?.frame;
+ const cont=allowed8.includes(frame?.page)?btn('Продолжить · '+(resume8.article?.title||frame.page),'continue8'):'';
+ return '<div class="tools8">'+cont+btn('Мне скучно','random8')+'</div>'+(hour>=19?evening8():'')
+}
+let lastPick8='';
+function random8(){
+ const choices=[
+  (state.anime||[]).filter(x=>!x.muted&&menuStatus(x.slug)==='Смотрю'&&x.aired_episodes>x.watched).map(x=>['Аниме',x.title,'series7',x.slug]),
+  normalizeNews(state.news||[]).filter(x=>!wasRead(x)&&!library.hidden.includes(x.key)&&!(options.muted||[]).includes(x.source)).map(x=>['Статья',x.title,'story7',x.key]),
+  Object.values(bucket('game')).filter(x=>x.title&&!/epic games/i.test(x.title)).map(x=>['Игра',x.title,'go','Игроцентр']),
+  ['Набросай идею механики для своей игры','Запиши сценарий короткого ролика','Придумай три названия для будущего проекта'].map(x=>['На 10 минут',x,'idea8',''])
+ ].map(group=>group.filter(x=>x[1]!==lastPick8)).filter(group=>group.length);
+ const pick=list=>list[Math.floor(Math.random()*list.length)];
+ const [label,title,act,id]=pick(pick(choices));lastPick8=title;
+ open42(top42(label)+'<p>'+esc(title)+'</p><div class="row">'+btn(act==='idea8'?'Записать':'Открыть',act,id,'','primary')+btn('Ещё вариант','random8')+'</div>')
+}
+function undoBar8(){
+ const t=edits.slice().reverse().find(x=>x.until>Date.now()&&!x.active);
+ if(!t)return;
+ notice.innerHTML=(t.data.op==='done'?'Дело выполнено':'Заметка в корзине')+btn('Отменить','undo8',t.requestId);
+ clearTimeout(holdTimer8);
+ holdTimer8=setTimeout(()=>{if(notice.querySelector('[data-act=undo8]'))notice.textContent=editStatus();scheduleEdits()},Math.max(0,t.until-Date.now())+20)
+}
+function undo8(id){
+ const t=edits.find(x=>x.requestId===id);
+ if(!t||t.active||Date.now()>=t.until)return;
+ if(!storeEdits(edits.filter(x=>x!==t)))return;
+ if(t.data.op==='done'){
+  if(!notes('task').some(n=>String(n[0])===t.data.id))state.notes.unshift(t.previous)
+ }else{
+  state.extra.memo[t.data.id]=t.previous;delete state.extra.trash42[t.data.id]
+ }
+ cacheReadState();render();scheduleEdits()
+}
+view.addEventListener('touchstart',e=>{
+ const t=e.touches[0];swipe8=null;
+ if(e.touches.length!==1||t.clientX<32||t.clientX>innerWidth-24||e.target.closest('input,select,textarea,a,button,details[open],[contenteditable]'))return;
+ const row=e.target.closest('.job,.dispatch');
+ if(row)swipe8={row,x:t.clientX,y:t.clientY,time:Date.now()}
+},{passive:true});
+view.addEventListener('touchcancel',()=>swipe8=null);
+view.addEventListener('touchend',e=>{
+ const start=swipe8;swipe8=null;
+ if(!start||!start.row.isConnected||e.touches.length||Date.now()-start.time>750)return;
+ const dx=e.changedTouches[0].clientX-start.x,dy=e.changedTouches[0].clientY-start.y;
+ if(Math.abs(dx)<85||Math.abs(dy)>Math.abs(dx)*.35)return;
+ if(dx>0&&fastEdits&&start.row.matches('.job'))start.row.querySelector('[data-act=done]')?.click();
+ if(dx<0&&editionPage()&&start.row.matches('.dispatch'))start.row.querySelector('[data-act=hide]')?.click()
+},{passive:true});
+
 /* Mini App workspaces: private project lists, weather and notification inbox. */
 const workspaceKinds={Проекты:'project',Идеи:'idea',Подборки:'collection'};
 let notifyView='Новые',workspaceKind='Проекты',weatherDay3=0,forecastLoading=false,forecastError=false;
@@ -7993,5 +8155,6 @@ function workspaces3(){
 function repeatPlanner3(){
  return '<details><summary>Прежние повторы</summary>'+state.extra.repeats.map(([id,due,t])=>'<div class="row">'+esc(t)+' · '+esc(dateLabel(due))+btn('Остановить','stopRepeat',id)+'</div>').join('')+'</details>';
 }
+trim8();
 boot3()
 </script></body></html>
