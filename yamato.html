@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" data-assistant="off" data-type="software"><head><meta name="referrer" content="no-referrer">
+<html lang="ru" data-assistant="off" data-type="software"><head><meta name="referrer" content="no-referrer"><link rel="preconnect" href="https://yamato-sync.yamato-46e25dbf.workers.dev/" crossorigin>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="page-type" content="software"><meta name="site-kind" content="software">
 <title>Мой день</title><meta name="theme-color" content="#141416">
@@ -4756,11 +4756,11 @@ function setEpisode(id,n,extra=[]){
  const x=state.anime.find(a=>a.slug===id);
  if(!x||!user?.id||!Number.isInteger(n)||n<0||n>Number(x.aired_episodes)||busy)return;
  const ticket={op:'progress',id,number:n,extra,expectedExtra:x.individual||[],total:Number(x.aired_episodes),expected:Number(x.watched||0)};
- if(!connected||navigator.onLine===false||episodeQueue.some(q=>q.id===id)){
+ if(!connected||state.cloudStamp||navigator.onLine===false||episodeQueue.some(q=>q.id===id)){
   dropEpisode(id);
   if(n!==ticket.expected||JSON.stringify(extra)!==JSON.stringify(ticket.expectedExtra))episodeQueue.push(ticket);
   write(episodeKey,episodeQueue);undoEpisode=null;
-  if(connected&&navigator.onLine!==false)return run();
+  if(connected&&navigator.onLine!==false)return run(undefined,null,true);
   return render()
  }
  run(ticket)
@@ -4890,6 +4890,7 @@ async function request(data,signal){
  if(!res.ok)throw new PanelError('Сервер временно недоступен · '+res.status,res.status);
  if(!/json/i.test(res.headers.get('content-type')||''))throw new PanelError('Вместо данных пришла веб-страница. Открой новую панель из меню.',502);
  const result=await res.json();
+ if(cloud&&Array.isArray(result.notes)&&!result.cloudStamp)result.cloudStamp=Date.now();
  if(result.news===null&&result.newsRevision&&result.newsRevision===knownNews){
   result.news=state.newsRevision===knownNews?state.news:cachedNews
  }
@@ -4939,7 +4940,7 @@ async function syncSnapshot(){
   }
  }
 }
-async function run(data={op:'state'}, restore=null){
+async function run(data={op:'state'}, restore=null,flushOnly=false){
  if(busy)return;
  refreshingSnapshot=false;
  snapshotController?.abort();snapshotController=null;
@@ -4947,7 +4948,10 @@ async function run(data={op:'state'}, restore=null){
  if(navigator.onLine===false){connected=false;error='Нет сети. Показываю сохранённое. Новые дела отправятся после подключения.';render();return}
  clearTimeout(retryTimer);busy=true;error='';render();
  try{
- const request=post(data);
+ // A queued edit already carries a task ID or expected episode progress.
+ // Its response includes the updated day, so no initial read is required.
+ const request=flushOnly&&connected&&state.cloudStamp&&(pending.length||episodeQueue.length)
+  ?Promise.resolve(state):post(data);
  if(restore)await Promise.allSettled([request,restore()]);
  let next=await request;state=next;lastSync=Date.now();expired=false;error=next.message||'';
  if(episodeQueue.length||pending.length)cacheReadState();
@@ -5154,7 +5158,7 @@ view.onsubmit=e=>{
    }
    item.plan.alarm=alarm
   }
-  f.reset();pending.push({id:uid(),...item});jobFilter='Все';write(draft,pending);return run()
+  f.reset();pending.push({id:uid(),...item});jobFilter='Все';write(draft,pending);return run(undefined,null,true)
  }
  const data={op,text,id:f.dataset.id};if(op==='remind')data.text=f.querySelector('select').value+' '+f.querySelector('[type=time]').value+' '+text;for(const input of f.querySelectorAll('[type=checkbox]'))data[input.name]=input.checked;run(data)
 };
